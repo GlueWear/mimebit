@@ -32,10 +32,11 @@
   ?~  raw  ''
   =/  j  ((soft json) u.raw)
   ?~  j  ''
-  ?.  ?=(%o -.u.j)  ''
+  ?.  ?=([%o *] u.j)  ''
   =/  n  (~(get by p.u.j) 'displayName')
   ?~  n  ''
-  ?.  ?=(%s -.u.n)  ''
+  ::  displayName may be null: test the whole shape, not its head
+  ?.  ?=([%s *] u.n)  ''
   ?:((lte (met 3 p.u.n) 96) p.u.n '')
 ::  +heritage-found: heritage desks here whose app card names the app,
 ::  and those of them with one of their own agents running

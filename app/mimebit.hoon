@@ -572,6 +572,13 @@
   ^-  (quip card _this)
   ?+  path  (on-watch:def path)
     [%http-response *]  `this
+  ::  One public answer for mimebit.com and other clients: the same
+  ::  profile any ship gets with %profile-request, then a kick.
+      [%public %v1 ~]
+    :_  this
+    :~  [%give %fact ~ %json !>((profile:api our.bowl (make-profile:world-view powers play fleet born)))]
+        [%give %kick ~ ~]
+    ==
   ==
 ::
 ++  on-peek
