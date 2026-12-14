@@ -1,0 +1,4 @@
+Fonts: Silkscreen (Jason Kottke), IBM Plex Mono (IBM), Inter (Rasmus Andersson). SIL Open Font License 1.1.
+qrcode-generator 1.4.4, Copyright (c) 2009 Kazuhiko Arase. MIT License.
+jsQR 1.4.0, Copyright 2017 Cosmo Wolfe. Apache License 2.0.
+@urbit/sigil-js 2.2.0, Copyright (c) 2019 Tlon. MIT License.
