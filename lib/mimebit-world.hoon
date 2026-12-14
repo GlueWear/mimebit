@@ -80,6 +80,37 @@
   ^-  (set @tas)
   =/  native-desks  (read:local %cd (local:local %$ ~))
   ?~(native-desks ~ (fall ((soft (set @tas)) u.native-desks) ~))
+::  +skip-desk: desks every ship has, or that are not apps. Legacy %hits
+::  never counted these either.
+++  skip-desk
+  |=  d=@tas
+  ^-  ?
+  ?=(?(%base %kids %landscape %garden %talk %hits) d)
+::  +arrived: when desk .d first landed on this ship (its first revision)
+++  arrived
+  |=  d=@tas
+  ^-  (unit @da)
+  =/  raw  (read:local %cw /(scot %p our)/[d]/(scot %ud 1))
+  ?~  raw  ~
+  =/  c  ((soft cass:clay) u.raw)
+  ?~(c ~ `da.u.c)
+::  +hit-ok: an app worth counting. Only apps installed from a publisher;
+::  %mimebit always, so pals can tell we run it.
+++  hit-ok
+  |=  a=app-ref:gm
+  ^-  ?
+  ?&  (valid-desk desk.a)
+      (valid-desk remote.a)
+      !(skip-desk desk.a)
+      |(=(%mimebit desk.a) ?=(^ provider.a))
+  ==
+::  +hits: the apps we tell pals about, each with when it arrived
+++  hits
+  ^-  (list [app-ref:gm @da])
+  %+  murn  inventory
+  |=  a=app-ref:gm
+  ?.  (hit-ok a)  ~
+  `[a (fall (arrived desk.a) *@da)]
 ++  inventory
   ^-  (list app-ref:gm)
   =/  live  (read:local %cx (local:local %$ /tire))
@@ -111,6 +142,7 @@
       played.g
       victories.g
       week
+      `(total:combat stats)
   ==
 ++  won-count
   |=  g=game:gm
@@ -128,6 +160,7 @@
       (levy fleet.p valid-view:fleet-lib)
       (lte victories.p played.p)
       (lte (lent (scag 8 week.p)) 7)
+      ?~(total.p & (lte u.total.p 1.000.000.000))
   ==
 ++  ask
   |=  [who=@p nonce=@ux g=game:gm]
@@ -154,7 +187,7 @@
     (gth at.+.a at.+.b)
   g(profiles (malt (scag 64 ordered)), lookups (~(put by lookups.g) who u.pending(status %ready)))
 ++  accept-report
-  |=  [who=@p day=@ud apps=(list app-ref:gm) g=game:gm]
+  |=  [who=@p day=@ud apps=(list [app-ref:gm @da]) g=game:gm]
   ^-  game:gm
   =/  today  (day:rules now)
   ?.  ?&  (~(has in pals.g) who)
@@ -164,47 +197,92 @@
       ==  g
   =/  prior  (~(get by reports.g) who)
   ?.  ?~(prior & (gth day day.u.prior))  g
-  =/  clean  (silt (skim apps |=(a=app-ref:gm &((valid-desk desk.a) (valid-desk remote.a)))))
+  =/  clean
+    %-  malt
+    %+  murn  apps
+    |=  [a=app-ref:gm s=@da]
+    ?.  (hit-ok a)  ~
+    `[a (min s now)]
   g(reports (~(put by reports.g) who [day clean]))
 ++  refresh-pals
   |=  g=game:gm
   ^-  game:gm
   =/  current  direct-pals
   g(pals current, reports (~(gas by *(map @p app-report:gm)) (skim ~(tap by reports.g) |=([who=@p app-report:gm] (~(has in current) who)))))
+::  +heat: what one pal's install is worth. Full today, half after a
+::  week, a fifth after a month; an app installed long ago still counts
+::  a little.
+++  heat
+  |=  since=@da
+  ^-  @ud
+  =/  days  ?:((gte since now) 0 (div (sub now since) ~d1))
+  (div 7.000 (add 7 days))
+::  +ranks: %hits. Apps pals installed lately and widely come first: the
+::  heat of every pal's install, then how many pals run it. Each app
+::  points at the source most of those pals installed it from.
 ++  ranks
   |=  g=game:gm
   ^-  (list app-ref:gm)
   =/  day  (day:rules now)
   =/  reports
     (skim ~(val by reports.g) |=(a=app-report:gm (gte day.a (sub day 2))))
-  =/  counts=(map @tas [n=@ud ref=app-ref:gm])  ~
-  =.  counts
+  =/  rows=(map @tas [hot=@ud n=@ud refs=(map app-ref:gm @ud)])  ~
+  =.  rows
     %+  roll  reports
-    |=  [r=app-report:gm counts=_counts]
-    =/  per=(map @tas app-ref:gm)
-      (malt (turn ~(tap in apps.r) |=(a=app-ref:gm [desk.a a])))
+    |=  [r=app-report:gm rows=_rows]
+    ::  one install per desk per pal
+    =/  per=(map @tas [app-ref:gm @da])
+      (malt (turn ~(tap by apps.r) |=([a=app-ref:gm s=@da] [desk.a a s])))
     %+  roll  ~(tap by per)
-    |=  [[d=@tas a=app-ref:gm] acc=_counts]
-    =/  old=[n=@ud ref=app-ref:gm]  (~(gut by acc) d [0 a])
-    (~(put by acc) d [+(n.old) ?~(provider.ref.old a ref.old)])
+    |=  [[d=@tas a=app-ref:gm s=@da] acc=_rows]
+    =/  old  (~(gut by acc) d [hot=0 n=0 refs=*(map app-ref:gm @ud)])
+    %+  ~(put by acc)  d
+    :+  (add hot.old (heat s))
+      +(n.old)
+    (~(put by refs.old) a +((~(gut by refs.old) a 0)))
   =/  sorted
-    %+  sort  ~(tap by counts)
-    |=  [a=[desk=@tas n=@ud ref=app-ref:gm] b=[desk=@tas n=@ud ref=app-ref:gm]]
-    ?:  =(%mimebit desk.a)  &
-    ?:  =(%mimebit desk.b)  |
-    ?:  =(n.a n.b)  (aor desk.a desk.b)
-    (gth n.a n.b)
-  (turn (scag max-apps sorted) |=([@tas @ud a=app-ref:gm] a))
+    %+  sort  ~(tap by rows)
+    |=  [a=[d=@tas hot=@ud n=@ud *] b=[d=@tas hot=@ud n=@ud *]]
+    ?:  =(%mimebit d.a)  &
+    ?:  =(%mimebit d.b)  |
+    ?.  =(hot.a hot.b)  (gth hot.a hot.b)
+    ?.  =(n.a n.b)  (gth n.a n.b)
+    (aor d.a d.b)
+  %+  turn  (scag max-apps sorted)
+  |=  [d=@tas hot=@ud n=@ud refs=(map app-ref:gm @ud)]
+  ^-  app-ref:gm
+  =/  most
+    %+  sort  ~(tap by refs)
+    |=([a=[app-ref:gm n=@ud] b=[app-ref:gm n=@ud]] (gth n.a n.b))
+  ?~(most [d ~ d] -.i.most)
 ++  ranked
   |=  [d=@tas g=game:gm]
   ^-  (unit app-ref:gm)
   =/  rows  (skim (ranks g) |=(a=app-ref:gm =(desk.a d)))
   ?~(rows ~ `i.rows)
+::  +offered: where to get .d. With no .from, the %hits rankings. With
+::  .from, that ship, if it is the ranked distributor or a pal's Dossier
+::  lists it in their fleet as serving .d.
+++  offered
+  |=  [d=@tas from=(unit @p) g=game:gm]
+  ^-  (unit app-ref:gm)
+  =/  r  (ranked d g)
+  ?~  from  r
+  ?:  &(?=(^ r) =(from provider.u.r))  r
+  ?.  (serves-claimed u.from d g)  ~
+  `[d from d]
+++  serves-claimed
+  |=  [who=@p d=@tas g=game:gm]
+  ^-  ?
+  %+  lien  ~(val by profiles.g)
+  |=  r=remote-profile:gm
+  %+  lien  fleet.value.r
+  |=(v=view:ft &(=(ship.v who) ?=(^ (find ~[d] served.v))))
 ++  cache-docket
   |=  [name=@tas data=app-docket:gm g=game:gm]
   ^-  game:gm
-  =/  a  (need (ranked name g))
-  ?>  &(=([~ ship.data] provider.a) =(remote.a desk.data))
+  =/  a  (need (offered name `ship.data g))
+  ?>  =(remote.a desk.data)
   ?>  &((lte (met 3 title.value.data) 256) (lte (met 3 info.value.data) 4.096))
   =/  cache  (~(put by dockets.g) name [now data])
   =/  ordered

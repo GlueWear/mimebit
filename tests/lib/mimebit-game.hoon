@@ -1,5 +1,6 @@
 /-  mb=mimebit, gm=mimebit-game, ft=fleet
-/+  *test, combat=mimebit-game, score=mimebit-score, transport=mimebit-transport, fleet-lib=fleet
+/+  *test, combat=mimebit-game, score=mimebit-score, transport=mimebit-transport, fleet-lib=fleet,
+    world=mimebit-world, game-view=mimebit-game-json
 |%
 ++  at  ~2026.12.10..12.00.00
 ++  own  ~nec
@@ -41,7 +42,7 @@
   (expect-eq !>([1 2 24]) !>([(phase:combat natal) (phase:combat early) (phase:combat late)]))
 ++  test-galaxy-roster
   ;:  weld
-    (expect-eq !>(['DF' 'Ludbit']) !>([(serial:combat 223) (type-name:combat 223)]))
+    (expect-eq !>(['DF' 'Ludabit']) !>([(serial:combat 223) (type-name:combat 223)]))
     (expect !>((lth (galaxy:combat ~mignes-magtel) 256)))
     ::  Two planets under ~ten hatch as different types.
     (expect !>(!=((galaxy:combat ~mignes-magtel) (galaxy:combat ~dolten-dilpun))))
@@ -213,4 +214,64 @@
   =/  plain  (peer:two own [%commit id lock] guard g.ready social)
   =/  owner  (peer:two own [%commit id lock] guard g.ready [crew ~2026.1.1])
   (expect-eq !>([| &]) !>([(reveal-flag cards.plain) (reveal-flag cards.owner)]))
+::  A pal's fleet ship offers a desk only when their Dossier lists it as served.
+++  test-fleet-ship-offers-what-it-serves
+  =/  w  ~(. world [own at])
+  =/  v=view:ft  [~dalnel-dalnel %distribution 'distro' %ok ~ ~[%pong]]
+  =/  p=public-profile:gm  [1 0 0 '' ~[v] at 0 0 ~ ~]
+  =/  g=game:gm  fresh:combat
+  =.  profiles.g  (~(put by profiles.g) foe [at p])
+  =/  none  ^-  (unit app-ref:gm)  ~
+  ;:  weld
+    (expect-eq !>(`(unit app-ref:gm)``[%pong `~dalnel-dalnel %pong]) !>((offered:w %pong `~dalnel-dalnel g)))
+    (expect-eq !>(none) !>((offered:w %other `~dalnel-dalnel g)))
+    (expect-eq !>(none) !>((offered:w %pong `~sampel-palnet g)))
+    (expect-eq !>(none) !>((offered:w %pong ~ g)))
+  ==
+::  A Dossier carries the total; one saved before 0.12.0 shows none.
+++  test-dossier-total
+  =/  j  ~(. game-view [own at])
+  =/  p=public-profile:gm  [4 0 0 '' ~ at 0 0 ~ `46]
+  =/  total  |=(x=json ?>(?=([%o *] x) (~(got by p.x) 'totalPoints')))
+  ;:  weld
+    (expect-eq !>(`json`n+'46') !>((total (profile:j foe p))))
+    (expect-eq !>(`json`~) !>((total (profile:j foe p(total ~)))))
+  ==
+::  Pals' app lists: no system desks, only apps from a publisher (and
+::  %mimebit), and no install date in the future.
+++  test-app-report-filters
+  =/  w  ~(. world [own at])
+  =/  g=game:gm  fresh:combat
+  =.  pals.g  (silt ~[foe])
+  =/  sent=(list [app-ref:gm @da])
+    :~  [[%base `~zod %base] at]
+        [[%landscape `~lander-dister-dozzod-dozzod %landscape] at]
+        [[%homemade ~ %homemade] at]
+        [[%mimebit ~ %mimebit] (sub at ~d5)]
+        [[%pong `~dev %pong] (add at ~d3)]
+    ==
+  =/  kept  apps:(~(got by reports:(accept-report:w foe (div at ~d1) sent g)) foe)
+  %+  expect-eq
+    !>((malt `(list [app-ref:gm @da])`~[[[%mimebit ~ %mimebit] (sub at ~d5)] [[%pong `~dev %pong] at]]))
+  !>(kept)
+::  %hits: a fresh install by a few pals beats an old one many pals share;
+::  each app points at the source most pals used.
+++  test-hits-heat
+  =/  w  ~(. world [own at])
+  =/  day  (div at ~d1)
+  =/  g=game:gm  fresh:combat
+  =.  reports.g
+    %-  malt
+    ^-  (list [@p app-report:gm])
+    :~  [~bud [day (malt `(list [app-ref:gm @da])`~[[[%pong `~dev %pong] (sub at ~d60)] [[%groups `~sun %groups] (sub at ~d1)]])]]
+        [~wes [day (malt `(list [app-ref:gm @da])`~[[[%pong `~dev %pong] (sub at ~d90)] [[%groups `~sun %groups] (sub at ~d2)]])]]
+        [~sev [day (malt `(list [app-ref:gm @da])`~[[[%pong `~dev %pong] (sub at ~d30)] [[%mimebit ~ %mimebit] (sub at ~d400)]])]]
+        [~per [day (malt `(list [app-ref:gm @da])`~[[[%pong `~lyt %pong] (sub at ~d900)]])]]
+    ==
+  =/  out  (ranks:w g)
+  ;:  weld
+    (expect-eq !>(~[%mimebit %groups %pong]) !>((turn out |=(a=app-ref:gm desk.a))))
+    (expect-eq !>(`~dev) !>(provider:(snag 2 out)))
+    (expect-eq !>([1.000 500 189]) !>([(heat:w at) (heat:w (sub at ~d7)) (heat:w (sub at ~d30))]))
+  ==
 --

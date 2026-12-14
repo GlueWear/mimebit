@@ -48,7 +48,8 @@
         rated-day.old  rated-count.old
         ::  Cached remote profiles had the old public shape. Look them up again.
         ~  ~
-        pals.old  reports.old  reported.old  rules.old  notice.old
+        ::  App lists then had no install dates; pals send new ones.
+        pals.old  ~  ~  rules.old  notice.old
         announced.old  sequences.old  calls.old  rumor-recent.old  dockets.old
         ~  ~  0  0
     ==
@@ -60,6 +61,24 @@
   %=  g
     played     (lent done)
     victories  (lent (skim done |=(d=duel:gm ?~(result.d | =(`our winner.u.result.d)))))
+  ==
+::  +upgrade-game: from 0.11.x and before. A saved Dossier gets an unknown
+::  total. Pals' app lists had no install dates, so they go, and ours is
+::  sent again at load.
+++  upgrade-game
+  |=  old=game-10:gm
+  ^-  game:gm
+  =/  profiles=(map @p remote-profile:gm)
+    %-  ~(run by profiles.old)
+    |=  r=remote-profile-10:gm
+    =*  v  value.r
+    [at.r [phase.v met.v won.v display-name.v fleet.v born.v played.v victories.v week.v ~]]
+  :*  duels.old  collection.old  daily.old  settled.old  ledger.old
+      held.old  heritage.old  retention.old  last-native.old  rated.old
+      rated-day.old  rated-count.old  profiles  lookups.old
+      pals.old  ~  ~  rules.old  notice.old
+      announced.old  sequences.old  calls.old  rumor-recent.old  dockets.old
+      earned.old  weeks.old  played.old  victories.old
   ==
 ::  +ask-reach: ask fleet ships how many ships subscribe to what they publish.
 ::
@@ -148,20 +167,32 @@
   %+  weld  :(weld (watches:obs providers wex.bowl) (tasks:obs &) cards scheduled)
   `(list card)`~[[%pass /eyre-bind %arvo %e %connect [~ /apps/mimebit] %mimebit] [%pass /greetings %arvo %d %logs `~]]
 ::
-++  on-save  !>(`saved:gm`[%9 [%8 state extra journal play fleet reach meals watched] meter])
+++  on-save  !>(`saved:gm`[%11 state extra journal play fleet reach meals watched meter])
 ::
 ++  on-load
   |=  old=vase
   ^-  (quip card _this)
   ?>  ?=(^ q.old)
-  =/  current=(unit saved:gm)  ?:(=(%9 -.q.old) `!<(saved:gm old) ~)
-  =.  meter  ?~(current *meter:gm meter.u.current)
-  =/  loaded=saved-8:gm
-    ?^  current  prior.u.current
-    ?:  =(%8 -.q.old)  !<(saved-8:gm old)
-    =/  seven=saved-7:gm
-    ?:  =(%7 -.q.old)  !<(saved-7:gm old)
-    =/  six=saved-6:gm
+  =/  current=(unit saved:gm)  ?:(=(%11 -.q.old) `!<(saved:gm old) ~)
+  =/  nine=(unit saved-9:gm)
+    ?:  =(%10 -.q.old)  `prior:!<(saved-10:gm old)
+    ?:(=(%9 -.q.old) `!<(saved-9:gm old) ~)
+  =.  meter  ?^(current meter.u.current ?~(nine *meter:gm meter.u.nine))
+  =/  loaded=stage-8:gm
+    ?^  current
+      =*  c  u.current
+      [%8 core.c social.c journal.c game.c fleet.c reach.c meals.c watched.c]
+    =/  eight=(unit saved-8:gm)
+      ?^  nine  `prior.u.nine
+      ?:(=(%8 -.q.old) `!<(saved-8:gm old) ~)
+    ?^  eight
+      =*  e  u.eight
+      [%8 core.e social.e journal.e (upgrade-game game.e) fleet.e reach.e meals.e watched.e]
+    =/  seven=stage-7:gm
+    ?:  =(%7 -.q.old)
+      =/  s  !<(saved-7:gm old)
+      [%7 core.s social.s journal.s (upgrade-game game.s) fleet.s reach.s]
+    =/  six=stage-6:gm
     ?:  =(%0 -.q.old)
       =/  prior  !<(state-0:mb old)
       [%6 prior fresh:social-lib (migrate-journal:rules history.prior) fresh:combat fresh:fleet-lib ~]
@@ -185,11 +216,12 @@
       ==
     ?:  =(%4 -.q.old)
       =/  prior  !<(saved-4:gm old)
-      [%6 core.prior social.prior journal.prior (monday-weeks:combat game.prior) fleet.prior ~]
+      [%6 core.prior social.prior journal.prior (monday-weeks:combat (upgrade-game game.prior)) fleet.prior ~]
     ?:  =(%5 -.q.old)
       =/  prior  !<(saved-5:gm old)
-      [%6 core.prior social.prior journal.prior game.prior fleet.prior ~]
-    !<(saved-6:gm old)
+      [%6 core.prior social.prior journal.prior (upgrade-game game.prior) fleet.prior ~]
+    =/  s  !<(saved-6:gm old)
+    [%6 core.s social.s journal.s (upgrade-game game.s) fleet.s reach.s]
     [%7 core.six social.six journal.six (rekey:combat our.bowl game.six) fleet.six reach.six]
   ::  Duels already finished count as seen, so the inbox starts empty.
   =/  done=(set @ux)
@@ -234,6 +266,9 @@
   =.  bootstrap  :(weld bootstrap old-dockets (watches:obs providers wex.bowl) hourly)
   ?.  enabled  [bootstrap this]
   =.  bootstrap  (weld bootstrap (tasks:obs &))
+  ::  Tell pals our app list if today's has not gone out (at once after an upgrade).
+  =^  reports  play  (daily-reports:net play)
+  =.  bootstrap  (weld bootstrap reports)
   =/  when=@da
     ?~  next-wake  (next-day:rules now.bowl)
     ?:  (gth u.next-wake now.bowl)  u.next-wake
@@ -422,8 +457,9 @@
       ?:  ?=(?(%app-info %install) verb)
         =/  wanted  (slaw %tas (~(gut by args) 'desk' ''))
         ?~  wanted  [(respond 400 (error-json:http 'invalid desk')) this]
-        =/  ref  (ranked:world-view u.wanted play)
-        ?~  ref  [(respond 404 (error-json:http 'app missing from rankings')) this]
+        ::  from: a pal's fleet ship that serves the desk; else the %hits distributor
+        =/  ref  (offered:world-view u.wanted (slaw %p (~(gut by args) 'from' '')) play)
+        ?~  ref  [(respond 404 (error-json:http 'no known distributor for this app')) this]
         ?~  provider.u.ref  [(respond 409 (error-json:http 'distributor unavailable')) this]
         =/  who  u.provider.u.ref
         =/  d  remote.u.ref

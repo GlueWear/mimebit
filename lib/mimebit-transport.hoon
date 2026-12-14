@@ -108,7 +108,12 @@
     [%profile-answer *]
       [~ stats (accept-profile:local who request.act value.act g)]
     [%apps-report *]
-      [~ stats (accept-report:local who day.act apps.act g)]
+      =/  next  (accept-report:local who day.act apps.act g)
+      ::  A pal's list we had not seen today: send ours back, so a pal that
+      ::  missed it (say, mid-upgrade) has it now, not tomorrow.
+      ?:  =((~(get by reports.next) who) (~(get by reports.g) who))  [~ stats next]
+      ?.  =(reported.g `(day:rules now))  [~ stats next]
+      [~[(send who [%apps-report (day:rules now) hits:local])] stats next]
     ::  The agent answers these; they need the fleet and the namespace.
     [%fleet-ask *]   [~ stats g]
     [%fleet-subs *]  [~ stats g]
@@ -139,7 +144,7 @@
   =/  today  (day:rules now)
   ?.  (fresh-day:rules today reported.g)  [~ g]
   =.  g  (refresh-pals:local g)
-  =/  apps  inventory:local
+  =/  apps  hits:local
   =/  cards
     %+  turn  ~(tap in pals.g)
     |=(who=@p (send who [%apps-report today apps]))

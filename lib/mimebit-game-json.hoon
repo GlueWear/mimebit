@@ -59,6 +59,7 @@
       ['duelsPlayed' (num played.p)]
       ['duelsWon' (num victories.p)]
       ['pointsWeek' ?~(week.p a+~ (week-json week.p))]
+      ['totalPoints' ?~(total.p ~ (num u.total.p))]
   ==
 ++  lookup
   |=  [who=@p g=game:gm]
@@ -160,11 +161,14 @@
       ['powerRule' b+(lien (all:score g) |=(r=rule:gm =(app.r desk.a)))]
   ==
 ++  app-detail
-  |=  [desk=@tas g=game:gm]
+  |=  [desk=@tas from=(unit @p) g=game:gm]
   ^-  json
-  =/  ref  (fall (ranked:local desk g) `app-ref:gm`[desk ~ desk])
+  =/  ref  (fall (offered:local desk from g) `app-ref:gm`[desk ~ desk])
+  ::  Some desks (%base) have no docket; reading a missing file crashes.
+  =/  spot  (local:local:local desk /desk/docket-0)
   =/  dock
-    (read:local:local %cx (local:local:local desk /desk/docket-0))
+    ?.  =([~ &] (read:local:local %cu spot))  ~
+    (read:local:local %cx spot)
   =/  typed=(unit docket:dk)  ?~(dock ~ ((soft docket:dk) u.dock))
   =/  here=?  (~(has in desks:local) desk)
   =/  cache  (~(get by dockets.g) desk)
@@ -258,7 +262,7 @@
         |=  p=@p
         ?:  (~(has by profiles.g) p)  &
         =/  r  (~(get by reports.g) p)
-        ?~(r | (lien ~(tap in apps.u.r) |=(a=app-ref:gm =(%mimebit desk.a))))
+        ?~(r | (lien ~(tap by apps.u.r) |=([a=app-ref:gm @da] =(%mimebit desk.a))))
       |=  p=@p
       =/  c  (~(get by profiles.g) p)
       %-  obj

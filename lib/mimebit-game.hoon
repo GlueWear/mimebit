@@ -48,7 +48,7 @@
   ^-  @t
   =/  syllable  (slag 1 (scow %p n))
   ?~  syllable  'Bit'
-  (crip (weld (cuss ~[i.syllable]) (weld t.syllable "bit")))
+  (crip (weld (cuss ~[i.syllable]) (weld t.syllable "abit")))
 ++  total
   |=  p=powers:mb
   (roll (turn traits:rules |=(t=trait:mb (value:rules p t))) add)

@@ -57,7 +57,7 @@
       =/  desk  (slaw %tas (~(gut by args) 'desk' ''))
       ?~  desk  ~
       ?.  (valid-desk:world-view u.desk)  ~
-      `(app-detail:api u.desk play)
+      `(app-detail:api u.desk (slaw %p (~(gut by args) 'from' '')) play)
     %system-desk
       =/  d  (slaw %tas (~(gut by args) 'desk' ''))
       ?~  d  ~
@@ -81,7 +81,7 @@
   =/  known
     %+  roll  ~(tap by reports.g)
     |=  [[who=@p r=app-report:gm] found=(set @p)]
-    ?.  &((gte day.r (sub (day:rules now) 2)) (lien ~(tap in apps.r) |=(a=app-ref:gm =(%mimebit desk.a))))  found
+    ?.  &((gte day.r (sub (day:rules now) 2)) (lien ~(tap by apps.r) |=([a=app-ref:gm @da] =(%mimebit desk.a))))  found
     (~(put in found) who)
   =.  known  (~(uni in known) ~(key by profiles.g))
   =/  ships
