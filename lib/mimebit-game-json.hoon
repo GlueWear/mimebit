@@ -59,7 +59,6 @@
       ['duelsPlayed' (num played.p)]
       ['duelsWon' (num victories.p)]
       ['pointsWeek' ?~(week.p a+~ (week-json week.p))]
-      ['totalPoints' ?~(total.p ~ (num u.total.p))]
   ==
 ++  lookup
   |=  [who=@p g=game:gm]
@@ -77,26 +76,14 @@
       ['profile' ?~(cached ~ (profile who value.u.cached))]
   ==
 ++  battle
-  |=  [d=duel:gm b=battle:gm]
+  |=  b=battle:gm
   ^-  json
-  =/  seed  (mod replay.b 4)
-  =/  intro
-    (snag seed `(list @t)`~['The two Mimebits square up.' 'Both Mimebits settle into stance.' 'The Mimebits size each other up.' 'A quick shuffle, then the duel begins.'])
-  =/  middle
-    (snag (mod (div replay.b 4) 4) `(list @t)`~['They trade quick moves.' 'One feint meets another.' 'They bounce back and close the gap.' 'Both hold their ground for a beat.'])
-  =/  finish=@t
-    ?~  winner.b  'Both Mimebits hold their ground. A draw.'
-    =/  name  (type-name:combat (galaxy:combat u.winner.b))
-    =/  who  (rap 3 ~[name ' (' (scot %p u.winner.b) ')'])
-    ?:  upset.b  (rap 3 ~['One lucky last move gives ' who ' the win.'])
-    (rap 3 ~[who ' takes the duel.'])
   %-  obj
   :~  ['winner' ?~(winner.b ~ (ship u.winner.b))]
       ['upset' b+upset.b]
       ['roll' (num roll.b)]
       ['lanes' a+(turn lanes.b tag)]
       ['replaySeed' (hex replay.b)]
-      ['narration' a+~[s+intro s+middle s+finish]]
   ==
 ++  duel
   |=  d=duel:gm
@@ -113,7 +100,7 @@
       ['canAccept' b+&(=(%pending state) !=(our challenger.d))]
       ['canDecline' b+&(=(%pending state) !=(our challenger.d))]
       ['canWithdraw' b+&(=(%pending state) =(our challenger.d))]
-      ['result' ?~(result.d ~ (battle d u.result.d))]
+      ['result' ?~(result.d ~ (battle u.result.d))]
       ['awards' a+(turn awards.d award)]
   ==
 ++  collection
@@ -137,19 +124,22 @@
   |=  all=(map @tas @ud)
   ^-  json
   (obj (turn ~(tap by all) |=([key=@tas value=@ud] [key s+(digits:view value)])))
+::  Points are weight * count / perPoint, rounded down, with no limit.
+::  Uptime shows the trait it pays today.
 ++  rule
   |=  r=rule:gm
   ^-  json
+  =/  trait=trait:mb
+    ?.  =(%hours id.r)  trait.r
+    (uptime-trait:score (day:rules now) (galaxy:combat our))
   %-  obj
   :~  ['id' (tag id.r)]
       ['app' (tag app.r)]
-      ['trait' (tag trait.r)]
+      ['trait' (tag trait)]
       ['mode' (tag mode.r)]
       ['weight' (num weight.r)]
-      :-  'pointsByCount'
-      ?.  =(%activity mode.r)  ~
-      a+(turn (gulf 0 (limit:score id.r)) |=(n=@ud (num (curve:score weight.r n))))
-      ['hint' s+(tip-text:score r)]
+      ['perPoint' (num (per:score id.r))]
+      ['hint' s+hint.r]
   ==
 ++  app
   |=  [a=app-ref:gm g=game:gm]
@@ -158,7 +148,7 @@
   :~  ['desk' (tag desk.a)]
       ['provider' ?~(provider.a ~ (ship u.provider.a))]
       ['sourceDesk' (tag remote.a)]
-      ['powerRule' b+(lien (all:score g) |=(r=rule:gm =(app.r desk.a)))]
+      ['powerRule' b+(lien catalog:score |=(r=rule:gm =(app.r desk.a)))]
   ==
 ++  app-detail
   |=  [desk=@tas from=(unit @p) g=game:gm]
@@ -195,20 +185,14 @@
 ++  opening
   |=  [nonce=@ux g=game:gm verse=? have=(set @tas) up=(set @tas)]
   ^-  json
-  =/  live  ?~(notice.g ~ ?:((gth until.u.notice.g now) notice.g ~))
-  ?^  live
-    (obj ~[['kind' s+'notice'] ['id' (tag id.u.live)] ['text' s+text.u.live]])
-  =/  new  ?~(announced.g ~ (get-rule:score u.announced.g g))
-  ?:  &(?=(^ new) !=('' (tip-text:score u.new)))
-    (obj ~[['kind' s+'new-rule'] ['id' (tag id.u.new)] ['text' s+hint.u.new]])
   =/  seed  (hash:combat [%mimebit-opening our (day:rules now) nonce])
   ?:  &(verse =(0 (mod seed 24)))
     (obj ~[['kind' s+'verse'] ['source' s+'/verse/verse.svg']])
   ::  Offer a way to discover Verse even before the desk is live.
   =/  hints
-    %+  skim  (all:score g)
+    %+  skim  catalog:score
     |=  r=rule:gm
-    ?:  |(=(0 weight.r) =('' (tip-text:score r)))  |
+    ?:  |(=(0 weight.r) =('' hint.r))  |
     ?-  mode.r
       %heritage  |
       %present   |(=(%desk-verse id.r) !(~(has in held.g) id.r))
@@ -229,7 +213,7 @@
 ++  heritage-tips
   |=  [g=game:gm have=(set @tas) up=(set @tas)]
   ^-  (list [rule:gm asleep=?])
-  %+  murn  (all:score g)
+  %+  murn  catalog:score
   |=  r=rule:gm
   ^-  (unit [rule:gm ?])
   ?.  &(=(%heritage mode.r) !=(0 weight.r))  ~
@@ -239,14 +223,14 @@
   ?:  (~(has in heritage.g) (revived:score id.r))  ~
   `[r &]
 ++  owner
-  |=  [stats=powers:mb g=game:gm]
+  |=  [stats=powers:mb g=game:gm born=@da]
   ^-  json
   =/  today  (day:rules now)
   =/  current  (day-view:score today g)
   =/  pending  (sort ~(val by duels.g) newest:combat)
   %-  obj
   :~  ['protocol' (num version:combat)]
-      ['creature' (creature our (phase:combat stats))]
+      ['creature' (creature our (stage:combat stats born now))]
       ['arena' a+(turn pending duel)]
       ['collection' (collection g)]
       ['daily' (obj ~[['day' (day-json today)] ['totals' (totals totals.current)] ['hoursObserved' (num (bits:score hours.current))]])]

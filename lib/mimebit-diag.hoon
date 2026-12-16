@@ -1,6 +1,7 @@
 ::  mimebit-diag: what a ship can tell its owner about itself.
 ::
 ::  Read when the owner opens System; nothing here is stored or sent.
+::  The agent also reads +away and +moons-live.
 ::  A scry that fails escapes +mule and fails the whole peek, so each
 ::  section is its own peek: a gap blanks one card, not the page.
 ::  Agents are only read after %gu says they're running.
@@ -534,6 +535,26 @@
           life+?~(life ~ (num u.life))
       ==
   ==
+::  +away: ships Mimebit should not write to now, since what it sends
+::  would only wait in Ames. Their Gall said it runs no %mimebit (a %flub;
+::  cleared when it starts one), or Ames has had no reply from them for
+::  longer than .grace and still holds a message for them. .unheard: also
+::  ships we have never heard from.
+::
+++  away
+  |=  [ships=(list @p) grace=@dr unheard=?]
+  ^-  (set @p)
+  =/  flubs  .^((jug @p term) %gg /[ego]/mimebit/[wen]/$)
+  =/  peers  peer-map
+  %-  silt
+  %+  skim  ships
+  |=  who=@p
+  ?:  (~(has ju flubs) who %mimebit)  &
+  =/  k  (~(get by peers) who)
+  ?~  k  unheard
+  =/  s  (look who u.k)
+  ?:  |(!known.s =(%unborn qos.s))  unheard
+  &(=(%dead qos.s) (lth last.s (sub now grace)))
 ::  +moons-live: our moons heard from in the last day
 ::
 ++  moons-live

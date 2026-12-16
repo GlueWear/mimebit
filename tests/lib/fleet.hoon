@@ -85,6 +85,21 @@
   =/  done  (hi-ack:fl ~nec nonce:opened (add at ~s21) & +.t)
   =/  m  (~(got by members.+.done) ~nec)
   (expect-eq !>([%ok `(add at ~s21) ~]) !>([status.m last-ok.m check.m]))
+::  Every |hi to a ship goes on one wire, so it opens one Ames flow.
+++  test-hi-wire-is-per-ship
+  =/  t  (timeout:fl ~nec nonce:opened (add at ~s20) +:asked)
+  =/  c  (snag 0 -.t)
+  ?>  ?=(%pass -.c)
+  (expect-eq !>(/fleet/check/~nec) !>(p.c))
+++  test-hi-answer-finds-the-check
+  =/  t  (timeout:fl ~nec nonce:opened (add at ~s20) +:asked)
+  =/  done  (hi-answer:fl ~nec (add at ~s21) & +.t)
+  =/  m  (~(got by members.+.done) ~nec)
+  (expect-eq !>([%ok `(add at ~s21) ~]) !>([status.m last-ok.m check.m]))
+::  An ack for an old |hi does not answer a check that sent none.
+++  test-hi-answer-needs-a-hi
+  =/  done  (hi-answer:fl ~nec (add at ~s1) & +:asked)
+  (expect-eq !>([0 +:asked]) !>([(lent -.done) +.done]))
 ++  test-hi-refusal-is-rejected
   =/  t  (timeout:fl ~nec nonce:opened (add at ~s20) +:asked)
   =/  done  (hi-ack:fl ~nec nonce:opened (add at ~s21) | +.t)

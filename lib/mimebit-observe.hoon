@@ -94,7 +94,7 @@
   =/  mid  mid.u.event
   =/  active  =(%active-set code)
   ?:  active
-    ?:  |((full:a r %glurff-visit) =((get:a r %visit-hour) hour:a))  r
+    ?:  =((get:a r %visit-hour) hour:a)  r
     ::  Glurff refreshes its active flag. Only inspect it once every five
     ::  minutes until we have credited the hour. No timer or active polling.
     =/  slot  (div now ~m5)

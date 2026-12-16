@@ -133,7 +133,7 @@
   =/  today  (day:rules now)
   =/  week=(list @ud)
     (turn (gulf 0 6) |=(i=@ud (~(gut by earned.g) (sub today (sub 6 i)) 0)))
-  :*  (phase:combat stats)
+  :*  (stage:combat stats born now)
       ~(wyt by collection.g)
       (won-count g)
       local-name
@@ -142,7 +142,6 @@
       played.g
       victories.g
       week
-      `(total:combat stats)
   ==
 ++  won-count
   |=  g=game:gm
@@ -160,7 +159,6 @@
       (levy fleet.p valid-view:fleet-lib)
       (lte victories.p played.p)
       (lte (lent (scag 8 week.p)) 7)
-      ?~(total.p & (lte u.total.p 1.000.000.000))
   ==
 ++  ask
   |=  [who=@p nonce=@ux g=game:gm]
@@ -173,6 +171,14 @@
     (skim ~(tap by lookups.g) |=([@p l=lookup:gm] (gth until.l now)))
   ?>  (lth ~(wyt by recent) max-lookups)
   g(lookups (~(put by recent) who [nonce (add now ~m1) %waiting]))
+::  +missed: an ask not sent, as the ship is out of reach.
+++  missed
+  |=  [who=@p g=game:gm]
+  ^-  game:gm
+  =/  recent
+    %-  malt
+    (skim ~(tap by lookups.g) |=([@p l=lookup:gm] (gth until.l now)))
+  g(lookups (~(put by recent) who [0x0 now %unavailable]))
 ++  accept-profile
   |=  [who=@p nonce=@ux value=public-profile:gm g=game:gm]
   ^-  game:gm
@@ -180,6 +186,8 @@
   ?~  pending  g
   ?.  &((gth until.u.pending now) =(request.u.pending nonce) =(%waiting status.u.pending))  g
   ?>  (valid-profile value)
+  ::  No Mimebit shows a stage its age hasn't unlocked.
+  =.  phase.value  (min phase.value (ripe:combat (sub now (min born.value now))))
   =/  latest  (~(put by profiles.g) who [now value])
   =/  ordered
     %+  sort  ~(tap by latest)

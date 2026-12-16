@@ -12,14 +12,6 @@
   |=  [m=marks k=@tas]
   ^-  @ud
   (~(gut by m) k 0)
-++  enabled
-  |=  m=marks
-  =(0 (read-mark m %rumor-muted))
-++  with-settings
-  |=  [j=json m=marks]
-  ^-  json
-  ?.  ?=(%o -.j)  j
-  o+(~(put by p.j) 'homeRumors' b+(enabled m))
 ++  draw
   |=  nonce=@ux
   ^-  @ud
@@ -44,7 +36,7 @@
         ['cursor' (num (read-mark m %radio-index))]
         ['program' (num (read-mark m %radio-key))]
     ==
-  ?.  &(=(2 slot) live (enabled m) (lth (read-mark m %rumor-day) today))  base
+  ?.  &(=(2 slot) live (lth (read-mark m %rumor-day) today))  base
   %-  obj
   :~  ['kind' s+'rumor']
       ['fallback' base]
@@ -59,10 +51,6 @@
   |=  [verb=@tas args=(map @t @t) m=marks]
   ^-  (unit marks)
   =/  arg  |=(k=@t (~(gut by args) k ''))
-  ?:  =(%home-rumors verb)
-    ?:  =('on' (arg 'value'))  `(~(del by m) %rumor-muted)
-    ?.  =('off' (arg 'value'))  ~
-    `(~(put by m) %rumor-muted 1)
   ?.  =(%seen-opening verb)  ~
   =/  decimal
     |=  k=@t
@@ -85,7 +73,7 @@
     =.  m  (~(put by m) %radio-day today)
     =.  m  (~(put by m) %radio-index +(index))
     `(~(put by m) %radio-key u.key)
-  ?.  &(=('rumor' (arg 'kind')) (enabled m) (lth (read-mark m %rumor-day) today))  ~
+  ?.  &(=('rumor' (arg 'kind')) (lth (read-mark m %rumor-day) today))  ~
   =/  at  (decimal 'timestamp')
   ?~  at  ~
   ?.  &((gth u.at (read-mark m %rumor-time)) (lte u.at seconds) (lte seconds (add u.at 1.209.600)))  ~

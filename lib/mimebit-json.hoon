@@ -106,12 +106,10 @@
   ^-  json
   =/  base  (state our now s)
   ?>  ?=(%o -.base)
-  =/  fields  (~(put by p.base) 'version' s+'0.11.0')
+  =/  fields  (~(put by p.base) 'version' s+'0.13.0')
   =.  fields  (~(put by fields) 'social' (social our now extra))
   =.  fields  (~(put by fields) 'collectorSchema' (number schema.j))
   =.  fields  (~(put by fields) 'lastTrigger' s+(scot %tas trigger.j))
   =.  fields  (~(put by fields) 'dailyCheckpoints' a+(turn days.j checkpoint))
-  =.  fields  (~(put by fields) 'verseReadToday' b+?~(verse-day.j | =((day:rules now) u.verse-day.j)))
-  =.  fields  (~(put by fields) 'wakeKind' s+wake-kind.j)
   o+fields
 --

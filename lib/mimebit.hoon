@@ -1,4 +1,4 @@
-::  Pure protocol and progression helpers. The +1 feeding award is a prototype default.
+::  Pure protocol and progression helpers.
 /-  mb=mimebit
 |%
 ++  decode-action
@@ -44,11 +44,6 @@
     %cunning    p(cunning (add cunning.p amount))
     %endurance  p(endurance (add endurance.p amount))
   ==
-++  feed
-  |=  [today=@ud p=powers:mb last=(unit @ud)]
-  ^-  [awarded=? powers:mb fed=(unit @ud)]
-  ?.  (fresh-day today last)  [| p last]
-  [& (gain p %endurance 1) `today]
 ::  Feeds a day that earn a point; more still feed, for fun.
 ++  meals-max  3
 ++  fresh-day
@@ -56,28 +51,13 @@
   ^-  ?
   ?~  last  &
   (gth today u.last)
-++  retain
-  |=  [new=snapshot:mb old=(list snapshot:mb)]
-  ^-  (list snapshot:mb)
-  ~[new]
 ++  schema  4
 ++  fresh-journal  ^-  journal:mb
-  [0 %init ~ ~ %daily]
+  [0 %init ~]
 ++  digest
   |=  s=snapshot:mb
   ^-  @uv
   (sham s(at *@da))
-++  migrate-journal
-  |=  history=(list snapshot:mb)
-  ^-  journal:mb
-  =/  days=(list checkpoint:mb)  ~
-  |-  ^-  journal:mb
-  ?~  history  [0 %legacy (scag 14 (flop days)) ~ %daily]
-  =/  s  i.history
-  =/  d  (day at.s)
-  ?:  (lien days |=(c=checkpoint:mb =(day.c d)))
-    $(history t.history)
-  $(history t.history, days [[d at.s 0 %legacy reads.s (digest s)] days])
 ++  fresh-enough
   |=  [now=@da s=state-0:mb j=journal:mb]
   ^-  ?

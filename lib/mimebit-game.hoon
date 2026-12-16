@@ -1,14 +1,13 @@
 /-  mb=mimebit, gm=mimebit-game, ft=fleet
 /+  rules=mimebit
 |%
-::  2: no draws. A tie left after the tie-break goes to the shared roll.
-++  version  2
+::  The peer protocol. Duels only run between ships on the same version.
+++  version  5
 ++  invite-life  ~d1
 ++  exchange-life  ~m15
 ++  max-pending  16
 ++  max-history  32
-++  fresh  ^-  game:gm
-  [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ 0 0 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ 0 0]
+++  fresh  *game:gm
 ::  +galaxy: the type a ship hatches as, rolled from its @p.
 ::
 ::    Anyone can work it out from the name alone, and it never rerolls.
@@ -19,25 +18,6 @@
   |=  who=@p
   ^-  @ud
   (end 3 (shax (jam [%mimebit-egg who])))
-::  +rekey: rebuild the collection from duels still on record.
-::
-::    Before 0.7.0 it was keyed by each rival's own galaxy.
-::
-++  rekey
-  |=  [our=@p g=game:gm]
-  ^-  game:gm
-  =/  done=(list duel:gm)
-    %+  sort  (skim ~(val by duels.g) |=(d=duel:gm ?=(^ result.d)))
-    |=([a=duel:gm b=duel:gm] (lth created.a created.b))
-  =|  out=(map @ud milestone:gm)
-  |-  ^-  game:gm
-  ?~  done  g(collection out)
-  =*  d  i.done
-  =/  key  (galaxy peer.d)
-  =/  won=?  =(`our winner:(need result.d))
-  =/  m=milestone:gm  (~(gut by out) key [created.d ~])
-  =?  m  &(won ?=(~ win.m))  m(win `created.d)
-  $(done t.done, out (~(put by out) key m))
 ++  serial
   |=  n=@ud
   ^-  @t
@@ -52,10 +32,25 @@
 ++  total
   |=  p=powers:mb
   (roll (turn traits:rules |=(t=trait:mb (value:rules p t))) add)
+::  +phase: the stage points alone would reach. Mark m needs
+::  mark-xp * (m-1)^2 XP. Raise .mark-xp to slow everyone down.
+++  mark-xp  4
 ++  phase
   |=  p=powers:mb
   ^-  @ud
-  (min 24 +(p:(sqt (div (total p) 4))))
+  (min 24 +(p:(sqt (div (total p) mark-xp))))
+::  +ripe: the stage age allows. Stage m unlocks after full-age * (m-1)^2
+::  / 23^2, so early stages come quickly and the last at four months.
+++  full-age  ~d120
+++  ripe
+  |=  age=@dr
+  ^-  @ud
+  (min 24 +(p:(sqt (div (mul age 529) full-age))))
+::  +stage: the Mark a Mimebit shows. It needs the points and the age.
+++  stage
+  |=  [p=powers:mb born=@da now=@da]
+  ^-  @ud
+  (min (phase p) (ripe (sub now (min born now))))
 ++  hash
   |=  noun=*
   ^-  @ux
@@ -63,73 +58,57 @@
 ++  duel-id
   |=  [who=@p peer=@p now=@da eny=@]
   (hash [%mimebit-duel-id version who peer now eny])
+::  +secret: this side's salt for one duel. The roll needs both.
 ++  secret
-  |=  [who=@p id=@ux now=@da eny=@ stats=powers:mb]
-  ^-  input:gm
-  [stats (hash [%mimebit-duel-secret version who id now eny])]
+  |=  [who=@p id=@ux now=@da eny=@]
+  ^-  @ux
+  (hash [%mimebit-duel-secret version who id now eny])
 ++  commit
-  |=  [who=@p id=@ux value=input:gm]
-  (hash [%mimebit-duel-commit version who id value])
-++  valid-input
-  |=  x=input:gm
-  ^-  ?
-  &((lte (met 3 salt.x) 32) (levy traits:rules |=(t=trait:mb (lte (met 3 (value:rules stats.x t)) 32))))
-++  lane
-  |=  [a=@ud b=@ud]
-  ^-  @tas
-  ?:  =(a b)  %tie
-  ?:((gth a b) %challenger %defender)
-++  force
-  |=  xp=@ud
+  |=  [who=@p id=@ux salt=@ux]
+  (hash [%mimebit-duel-commit version who id salt])
+++  valid-salt
+  |=  salt=@ux
+  (lte (met 3 salt) 32)
+::  +step: one point for each doubling of .theirs over .mine, up to five.
+++  step
+  |=  [mine=@ud theirs=@ud]
   ^-  @ud
-  p:(sqt (mul 100 xp))
-++  matchup
-  |=  [a=powers:mb b=powers:mb]
+  =/  n  0
+  |-
+  ?:  |(=(5 n) (gth (mul mine (bex +(n))) theirs))  n
+  $(n +(n))
+::  +odds: the challenger's chance in thousandths. Even at 500; each point
+::  of edge, from the overall number and the type number, is worth 10.
+::  Never past 600 or under 400.
+++  odds
+  |=  [a=rank:gm b=rank:gm]
+  ^-  @ud
+  =/  up  (add (step number.a number.b) (step kind.a kind.b))
+  =/  down  (add (step number.b number.a) (step kind.b kind.a))
+  (sub (add 500 (mul 10 up)) (mul 10 down))
+::  +moves: six exchanges for the replay. Only for show: the winner always
+::  takes at least as many as the loser.
+++  moves
+  |=  [win=? seed=@]
   ^-  (list @tas)
-  ::  Strength counters Guard, Guard counters Speed, Speed counters Strength.
-  =/  as  (force strength.a)
-  =/  ag  (force guard.a)
-  =/  av  (force speed.a)
-  =/  bs  (force strength.b)
-  =/  bg  (force guard.b)
-  =/  bv  (force speed.b)
-  :~  (lane (add (mul 3 as) (add av (force cunning.a))) (add (mul 3 bg) (add bs (force wisdom.b))))
-      (lane (add (mul 3 ag) (add as (force endurance.a))) (add (mul 3 bv) (add bg (force cunning.b))))
-      (lane (add (mul 3 av) (add ag (force wisdom.a))) (add (mul 3 bs) (add bv (force endurance.b))))
-  ==
-++  scores
-  |=  [a=powers:mb b=powers:mb]
-  ^-  [ahead=@ud behind=@ud lanes=(list @tas)]
-  ::  Score both orientations so challenging has no mechanical advantage.
-  =/  forward  (matchup a b)
-  =/  backward  (matchup b a)
-  =/  flipped=(list @tas)
-    (turn backward |=(r=@tas ^-(@tas ?:(=(r %tie) %tie ?:(=(r %challenger) %defender %challenger)))))
-  =/  all  (weld forward flipped)
-  [(lent (skim all |=(r=@tas =(r %challenger)))) (lent (skim all |=(r=@tas =(r %defender)))) all]
-++  edge
-  |=  p=powers:mb
-  ^-  @ud
-  %+  roll  traits:rules
-  |=  [t=trait:mb n=@ud]
-  =/  value  (force (value:rules p t))
-  (add n (mul value ?:(?=(?(%strength %speed %guard) t) 5 1)))
+  =/  raw=(list @tas)
+    %+  turn  (gulf 0 5)
+    |=(i=@ud (snag (mod (cut 1 [i 1] seed) 3) `(list @tas)`~[%challenger %defender %tie]))
+  =/  c  (lent (skim raw |=(l=@tas =(l %challenger))))
+  =/  d  (lent (skim raw |=(l=@tas =(l %defender))))
+  ?:  ?:(win (gte c d) (gte d c))  raw
+  (turn raw |=(l=@tas ?:(=(l %tie) %tie ?:(=(l %challenger) %defender %challenger))))
+::  +resolve: a roll from both sides' secrets against the odds. An upset is
+::  a win at 45% or less.
 ++  resolve
-  |=  [id=@ux challenger=@p defender=@p a=input:gm b=input:gm]
+  |=  [id=@ux challenger=@p defender=@p a=@ux b=@ux ra=rank:gm rb=rank:gm]
   ^-  battle:gm
-  =/  result  (scores stats.a stats.b)
-  ::  Low six bits, one chance in 64.
-  =/  roll=@ud  (mod (hash [%mimebit-upset version id challenger defender salt.a salt.b]) 64)
-  =/  replay  (hash [%mimebit-replay version id salt.a salt.b])
-  =/  outcome=[first=@ud second=@ud]
-    ?:  =(ahead.result behind.result)  [(edge stats.a) (edge stats.b)]
-    [ahead.result behind.result]
-  ::  No draws: a dead even duel goes to the roll's low bit, and counts as luck.
-  ?:  =(first.outcome second.outcome)
-    [`?:(=(0 (mod roll 2)) challenger defender) & roll lanes.result replay]
-  =/  upset=?  =(roll 0)
-  =/  win=?  !=(upset (gth first.outcome second.outcome))
-  [`?:(win challenger defender) upset roll lanes.result replay]
+  =/  chance  (odds ra rb)
+  =/  roll=@ud  (mod (hash [%mimebit-roll version id challenger defender a b]) 1.000)
+  =/  replay  (hash [%mimebit-replay version id a b])
+  =/  win=?  (lth roll chance)
+  =/  upset=?  ?:(win (lte chance 450) (gte chance 550))
+  [`?:(win challenger defender) upset roll (moves win replay) replay]
 ++  status
   |=  [now=@da d=duel:gm]
   ^-  duel-status:gm
@@ -168,31 +147,44 @@
   |=  [id=@ux peer=@p challenger=@p sent=@da]
   ^-  duel:gm
   [id peer challenger sent (add sent invite-life) %pending ~ ~ ~ ~ ~]
+::  +pay: combat XP. Every completed fight that isn't practice pays, rematches
+::  too. Each ship pays only itself, so these can change without +version.
+::
+++  pay
+  |%
+  ++  challenge  1                                    ::  strength
+  ++  accept  1                                       ::  guard
+  ++  win  1                                          ::  cunning
+  ++  meet  1                                         ::  wisdom, once a type
+  ++  first-win  2                                    ::  strength, once a type
+  --
+::  +awards-for: what a completed duel that isn't practice gives. MET and
+::  WON go in the collection, and each pays the first time.
+::
 ++  awards-for
   |=  [our=@p now=@da d=duel:gm g=game:gm]
   ^-  [(list award:gm) game:gm]
   =/  result  (need result.d)
-  =/  today  (day:rules now)
-  =.  g  ?:(=(today rated-day.g) g g(rated-day today, rated ~, rated-count 0))
   =/  type  (galaxy peer.d)
   =/  old  (~(get by collection.g) type)
   =/  won=?  =(`our winner.result)
-  =/  new-fight=?  ?=(~ old)
   =/  record=milestone:gm  (fall old [now ~])
   =/  new-win=?  &(won ?=(~ win.record))
-  =/  reward=?  &((lth rated-count.g 8) !(~(has by rated.g) peer.d))
-  =/  participation=(list award:gm)
-    ?.  reward  ~
-    :~  ?:  =(challenger.d our)
-          [%duel-challenge %strength 3]
-        [%duel-accept %guard 3]
-    ==
-  =/  win-reward=(list award:gm)  ?:(&(reward won) ~[[%duel-win %cunning 1]] ~)
-  =/  encounter=(list award:gm)  ?:(new-fight ~[[%first-encounter %wisdom 5]] ~)
-  =/  victory=(list award:gm)  ?:(new-win ~[[%first-victory %strength 8]] ~)
-  =.  g  ?.(reward g g(rated (~(put by rated.g) peer.d today), rated-count +(rated-count.g)))
+  =/  fight=award:gm
+    ?:  =(challenger.d our)
+      [%duel-challenge %strength challenge:pay]
+    [%duel-accept %guard accept:pay]
+  =/  rows=(list award:gm)
+    %+  murn
+      ^-  (list (unit award:gm))
+      :~  `fight
+          ?.(won ~ `[%duel-win %cunning win:pay])
+          ?^(old ~ `[%first-encounter %wisdom meet:pay])
+          ?.(new-win ~ `[%first-victory %strength first-win:pay])
+      ==
+    same
   :_  g(collection (~(put by collection.g) type ?:(new-win record(win `now) record)))
-  :(weld participation win-reward encounter victory)
+  rows
 ++  apply-awards
   |=  [stats=powers:mb awards=(list award:gm)]
   ^-  powers:mb
@@ -210,26 +202,6 @@
   |=  day=@ud
   ^-  @ud
   (sub day (mod (add day 5) 7))
-::  Regroup weeks once kept by day/7 (Saturday to Friday). Days still held
-::  move exactly; older points stay with the week their Saturday falls in.
-++  monday-weeks
-  |=  g=game:gm
-  ^-  game:gm
-  =/  out=(map @ud @ud)
-    %+  roll  ~(tap by earned.g)
-    |=  [[d=@ud n=@ud] acc=(map @ud @ud)]
-    (~(put by acc) (week-of d) (add n (~(gut by acc) (week-of d) 0)))
-  =.  out
-    %+  roll  ~(tap by weeks.g)
-    |=  [[w=@ud n=@ud] acc=_out]
-    =/  first  (mul w 7)
-    =/  held
-      %+  roll  ~(tap by earned.g)
-      |=  [[d=@ud m=@ud] sum=@ud]
-      ?:(&((gte d first) (lth d (add first 7))) (add sum m) sum)
-    ?:  (lte n held)  acc
-    (~(put by acc) (week-of first) (add (sub n held) (~(gut by acc) (week-of first) 0)))
-  g(weeks out)
 ::  Record XP earned on a UTC day: per day for a month, per week forever.
 ++  credit
   |=  [day=@ud points=@ud g=game:gm]
@@ -250,16 +222,16 @@
       &(=(%earl (clan:title a)) =(b (end 5 a)))
   ==
 ++  after-reveal
-  |=  [our=@p now=@da d=duel:gm other=input:gm theirs=? g=game:gm f=fleet:ft]
+  |=  [our=@p now=@da d=duel:gm other=@ux theirs=? g=game:gm f=fleet:ft ranks=[mine=rank:gm peer=rank:gm]]
   ^-  [duel:gm game:gm]
   ?>  =(%committing (status now d))
-  ?>  (valid-input other)
+  ?>  (valid-salt other)
   ?>  =((need lock.d) (commit peer.d id.d other))
   =/  mine  (need own.d)
   =/  result
     ?:  =(challenger.d our)
-      (resolve id.d our peer.d mine other)
-    (resolve id.d peer.d our other mine)
+      (resolve id.d our peer.d mine other mine.ranks peer.ranks)
+    (resolve id.d peer.d our other mine peer.ranks mine.ranks)
   =.  d  d(status %completed, revealed `other, result `result)
   ::  A duel between an owner and one of its fleet ships, or a planet and
   ::  its own moon, is practice on both sides: no XP, no collection, no

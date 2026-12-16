@@ -10,7 +10,7 @@
   (expect-eq !>(`[%fleet-link 0vabc]) !>((decode-action:rules q.payload)))
 ++  test-action-all-shapes
   =/  actions=(list action:mb)
-    ~[%collect %feed %pause %resume %noop %test-timer %hear-on %hear-off %verse-read %fleet-code [%fleet-link 0vabc] [%fleet-check ~nec] [%fleet-forget ~nec]]
+    ~[%collect %feed %hear-on %hear-off %refresh-sources %fleet-code [%fleet-link 0vabc] [%fleet-check ~nec] [%fleet-forget ~nec]]
   =/  decoded
     (turn actions |=(act=action:mb (need (decode-action:rules `*`act))))
   (expect-eq !>(actions) !>(decoded))
@@ -34,18 +34,8 @@
   (expect-eq !>([1.000.000.000.000.000.001 37]) !>((progress:rules 100.000.000.000.000.000.037)))
 ++  test-trait-isolation
   (expect-eq !>(`powers:mb`[0 0 0 12 0 0]) !>((gain:rules empty:rules %wisdom 12)))
-++  test-first-feed
-  (expect-eq !>([& `powers:mb`[0 0 0 0 0 1] `10]) !>((feed:rules 10 empty:rules ~)))
-++  test-repeat-feed
-  (expect-eq !>([| `powers:mb`[0 0 0 0 0 1] `10]) !>((feed:rules 10 [0 0 0 0 0 1] `10)))
-++  test-next-day-feed
-  (expect-eq !>([& `powers:mb`[0 0 0 0 0 2] `11]) !>((feed:rules 11 [0 0 0 0 0 1] `10)))
-++  test-backward-day
-  (expect-eq !>([| `powers:mb`[0 0 0 0 0 1] `10]) !>((feed:rules 9 [0 0 0 0 0 1] `10)))
 ++  test-daily-deduplication
   (expect-eq !>(~[& | & |]) !>(~[(fresh-day:rules 10 ~) (fresh-day:rules 10 `10) (fresh-day:rules 11 `10) (fresh-day:rules 9 `10)]))
-++  test-history-bound
-  (expect-eq !>(1) !>((lent (retain:rules *snapshot:mb (reap 20 *snapshot:mb)))))
 ++  test-next-midnight
   (expect-eq !>(~2026.12.9) !>((next-day:rules ~2026.12.8..15.00.00)))
 ++  test-midnight-not-now

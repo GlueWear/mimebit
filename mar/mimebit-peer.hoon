@@ -1,10 +1,10 @@
-/-  gm=mimebit-game
-|_  data=peer-action:gm
+/-  br=mimebit-birth
+|_  data=packet:br
 ++  grow  |%
   ++  noun  data
   --
 ++  grab  |%
-  ++  noun  peer-action:gm
+  ++  noun  packet:br
   --
 ++  grad  %noun
 --

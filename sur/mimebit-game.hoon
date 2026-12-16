@@ -2,37 +2,57 @@
 |%
 +$  duel-status
   ?(%pending %committing %completed %declined %withdrawn %expired %unavailable %incompatible %interrupted)
-+$  input  [stats=powers:mb salt=@ux]
+::  A Mimebit's place on its birth certificate: overall and within its type.
++$  rank  [number=@ud kind=@ud]
+::  .lanes and .replay only drive the replay animation.
 +$  battle
   [winner=(unit @p) upset=? roll=@ud lanes=(list @tas) replay=@ux]
 +$  award  [rule=@tas trait=trait:mb points=@ud]
+::  .own and .revealed are each side's secret salt.
 +$  duel
   $:  id=@ux  peer=@p  challenger=@p  created=@da  until=@da  status=duel-status
-      own=(unit input)  lock=(unit @ux)  revealed=(unit input)
+      own=(unit @ux)  lock=(unit @ux)  revealed=(unit @ux)
       result=(unit battle)  awards=(list award)
   ==
 +$  milestone  [met=@da win=(unit @da)]
 +$  rule
   [id=@tas app=@tas trait=trait:mb mode=?(%present %heritage %activity %system) weight=@ud hint=@t]
-+$  notice  [id=@tas text=@t until=@da]
 +$  day-counts  [totals=(map @tas @ud) hours=@ud greeted=(set @p)]
 +$  ledger  [day=@ud awards=(list award) totals=(map @tas @ud) hours=@ud]
-::  Public projection, version 2. .week is XP earned per UTC day, oldest
-::  first, ending today. .played and .victories count completed duels.
-::  .total is every point the Mimebit has earned; ~ only in a Dossier
-::  saved before 0.12.0.
+::  Public projection. .week is XP earned per UTC day, oldest first,
+::  ending today. .played and .victories count completed duels.
 +$  public-profile
   $:  phase=@ud  met=@ud  won=@ud  display-name=@t
       fleet=(list view:ft)
       born=@da  played=@ud  victories=@ud
       week=(list @ud)
-      total=(unit @ud)
   ==
 +$  app-ref  [desk=@tas provider=(unit @p) remote=@tas]
 +$  app-docket  [ship=@p desk=@tas revision=* hash=@uv value=docket:dk]
 +$  docket-cache  [at=@da data=app-docket]
 ::  A pal's apps, each with when its desk first arrived on their ship.
 +$  app-report  [day=@ud apps=(map app-ref @da)]
+::  Where pals post. A Tlon channel and group; a group with its title and
+::  how many posts and replies one ship made there this week.
++$  chan  [kind=@tas host=@p name=@tas]
++$  flag  [host=@p name=@tas]
++$  group-hit  [=flag title=@t posts=@ud]
+::  .posted: our own new posts and replies per channel per UTC day.
+::  .seen: today's post ids, so a repeated fact counts once.
+::  .heard: each pal's latest report.
++$  talk
+  $:  posted=(map chan (map @ud @ud))
+      seen=[day=@ud ids=(set @uv)]
+      heard=(map @p [day=@ud groups=(list group-hit)])
+  ==
+::  Where pals post in Noltbook. A public or private note, its host and
+::  name, and how many posts one ship made there this week.
++$  note-hit  [host=@p id=@ta name=@t posts=@ud]
+::  .ours: our list as worked out today. .heard: each pal's latest list.
++$  noted
+  $:  ours=[day=@ud notes=(list note-hit)]
+      heard=(map @p [day=@ud notes=(list note-hit)])
+  ==
 +$  remote-profile
   [at=@da value=public-profile]
 +$  lookup  [request=@ux until=@da status=?(%waiting %unavailable %ready)]
@@ -40,11 +60,13 @@
   $%  [%invite id=@ux version=@ud sent=@da]
       [%accept id=@ux version=@ud digest=@ux]
       [%commit id=@ux digest=@ux]
-      [%reveal id=@ux stats=powers:mb salt=@ux practice=?]
+      [%reveal id=@ux salt=@ux practice=?]
       [%cancel id=@ux reason=?(%declined %withdrawn %incompatible)]
       [%profile-request request=@ux]
       [%profile-answer request=@ux value=public-profile]
       [%apps-report day=@ud apps=(list [app-ref @da])]
+      [%groups-report day=@ud groups=(list group-hit)]
+      [%notes-report day=@ud notes=(list note-hit)]
       ::  fleet: how many ships subscribe to the desks you publish?
       [%fleet-ask nonce=@uv]
       [%fleet-subs nonce=@uv desks=(list [desk=@tas subs=@ud])]
@@ -58,12 +80,7 @@
       [%decline id=@ux]
       [%withdraw id=@ux]
       [%lookup ship=@p]
-      [%notice value=(unit notice)]
-      [%rule-put value=rule]
-      [%seen-rule id=@tas]
   ==
-+$  call-check
-  [session=@ux at=@da social=? counted=? hosted=?]
 +$  game
   $:  duels=(map @ux duel)
       collection=(map @ud milestone)
@@ -72,22 +89,13 @@
       ledger=(list ledger)
       held=(set @tas)
       heritage=(set @tas)
-      retention=(map @tas @ud)
       last-native=(map @tas @ud)
-      rated=(map @p @ud)
-      rated-day=@ud
-      rated-count=@ud
       profiles=(map @p remote-profile)
       lookups=(map @p lookup)
       pals=(set @p)
       reports=(map @p app-report)
       reported=(unit @ud)
-      rules=(map @tas rule)
-      notice=(unit notice)
-      announced=(unit @tas)
       sequences=(map @tas @ud)
-      calls=(map [@tas @ux] call-check)
-      rumor-recent=(list @ux)
       dockets=(map @tas docket-cache)
       earned=(map @ud @ud)
       weeks=(map @ud @ud)                             ::  by Monday's day number
@@ -105,47 +113,23 @@
       songs=(set @uv)
   ==
 +$  intake  [g=game m=meter]
-+$  saved
-  $:  %11  core=state-0:mb  social=social:mb  journal=journal:mb  =game  =fleet:ft
-      reach=(map @p reach)  =meals  watched=(set @ux)  =meter
-  ==
-::  How on-load carries an older state forward, holding today's game.
-+$  stage-8
-  $:  %8  core=state-0:mb  social=social:mb  journal=journal:mb  =game  =fleet:ft
-      reach=(map @p reach)  =meals  watched=(set @ux)
-  ==
-+$  stage-7  [%7 core=state-0:mb social=social:mb journal=journal:mb =game =fleet:ft reach=(map @p reach)]
-+$  stage-6  [%6 core=state-0:mb social=social:mb journal=journal:mb =game =fleet:ft reach=(map @p reach)]
 ::
-::  Frozen shapes from 0.5.0 to 0.11.x. Only on-load reads these; each
-::  holds a game-10 (see below).
-::  0.11.x: pals' point totals came in a separate message.
-+$  saved-10  [%10 prior=saved-9 totals=(map @p @ud)]
-+$  saved-9  [%9 prior=saved-8 meter=meter]
-+$  saved-8
-  $:  %8  core=state-0:mb  social=social:mb  journal=journal:mb  game=game-10  =fleet:ft
-      reach=(map @p reach)  =meals  watched=(set @ux)
+::  Frozen 0.13 shapes. Only on-load reads these.
++$  input-13  [stats=powers:mb salt=@ux]
++$  duel-13
+  $:  id=@ux  peer=@p  challenger=@p  created=@da  until=@da  status=duel-status
+      own=(unit input-13)  lock=(unit @ux)  revealed=(unit input-13)
+      result=(unit battle)  awards=(list award)
   ==
-::  Before 0.8.0: one counted feed a day, and duel playback was remembered per browser.
-+$  saved-7  [%7 core=state-0:mb social=social:mb journal=journal:mb game=game-10 =fleet:ft reach=(map @p reach)]
-::  Before 0.7.0: the same shape, but .collection was keyed by each rival's own galaxy.
-+$  saved-6  [%6 core=state-0:mb social=social:mb journal=journal:mb game=game-10 =fleet:ft reach=(map @p reach)]
-::  0.6.x: no fleet subscriber counts yet.
-+$  saved-5  [%5 core=state-0:mb social=social:mb journal=journal:mb game=game-10 =fleet:ft]
-::  0.5.0 and 0.6.0: the same shape, but .weeks was keyed by day/7 (Saturday weeks).
-+$  saved-4  [%4 core=state-0:mb social=social:mb journal=journal:mb game=game-10 =fleet:ft]
-::  Before 0.12.0: Dossiers carried no total, and pals' app lists no
-::  install dates.
-+$  public-profile-10
++$  public-profile-13
   $:  phase=@ud  met=@ud  won=@ud  display-name=@t
       fleet=(list view:ft)
       born=@da  played=@ud  victories=@ud
       week=(list @ud)
+      total=(unit @ud)
   ==
-+$  remote-profile-10  [at=@da value=public-profile-10]
-+$  app-report-10  [day=@ud apps=(set app-ref)]
-+$  game-10
-  $:  duels=(map @ux duel)
++$  game-13
+  $:  duels=(map @ux duel-13)
       collection=(map @ud milestone)
       daily=(map @ud day-counts)
       settled=(unit @ud)
@@ -157,16 +141,16 @@
       rated=(map @p @ud)
       rated-day=@ud
       rated-count=@ud
-      profiles=(map @p remote-profile-10)
+      profiles=(map @p [at=@da value=public-profile-13])
       lookups=(map @p lookup)
       pals=(set @p)
-      reports=(map @p app-report-10)
+      reports=(map @p app-report)
       reported=(unit @ud)
       rules=(map @tas rule)
-      notice=(unit notice)
+      notice=(unit [id=@tas text=@t until=@da])
       announced=(unit @tas)
       sequences=(map @tas @ud)
-      calls=(map [@tas @ux] call-check)
+      calls=(map [@tas @ux] [session=@ux at=@da social=? counted=? hosted=?])
       rumor-recent=(list @ux)
       dockets=(map @tas docket-cache)
       earned=(map @ud @ud)
@@ -174,41 +158,8 @@
       played=@ud
       victories=@ud
   ==
-::
-::  Frozen 0.4.0 shapes. Only on-load reads these.
-+$  fleet-description-3
-  [public=? label=@t role=@t desks=(set @tas)]
-+$  public-fleet-3
-  [ship=@p description=fleet-description-3 status=@tas last-ok=(unit @da)]
-+$  public-profile-3
-  [phase=@ud met=@ud won=@ud display-name=@t fleet=(list public-fleet-3)]
-+$  remote-profile-3  [at=@da value=public-profile-3]
-+$  game-3
-  $:  duels=(map @ux duel)
-      collection=(map @ud milestone)
-      daily=(map @ud day-counts)
-      settled=(unit @ud)
-      ledger=(list ledger)
-      held=(set @tas)
-      heritage=(set @tas)
-      retention=(map @tas @ud)
-      last-native=(map @tas @ud)
-      rated=(map @p @ud)
-      rated-day=@ud
-      rated-count=@ud
-      fleet=(map @p fleet-description-3)
-      profiles=(map @p remote-profile-3)
-      lookups=(map @p lookup)
-      pals=(set @p)
-      reports=(map @p app-report-10)
-      reported=(unit @ud)
-      rules=(map @tas rule)
-      notice=(unit notice)
-      announced=(unit @tas)
-      sequences=(map @tas @ud)
-      calls=(map [@tas @ux] call-check)
-      rumor-recent=(list @ux)
-      dockets=(map @tas docket-cache)
++$  saved-11
+  $:  %11  core=state-0:mb  social=social-13:mb  journal=journal-13:mb  game=game-13
+      =fleet:ft  reach=(map @p reach)  =meals  watched=(set @ux)  =meter
   ==
-+$  saved-3  [%3 core=state-0:mb social=social:mb journal=journal:mb game=game-3]
 --

@@ -90,10 +90,11 @@
   |=  [who=@p n=@uv]
   ^-  wire
   /fleet/treaty/(scot %p who)/(scot %uv n)
+::  One |hi wire per ship: Gall never closes a poke's flow.
 ++  hi-wire
-  |=  [who=@p n=@uv]
+  |=  who=@p
   ^-  wire
-  /fleet/check/(scot %p who)/(scot %uv n)
+  /fleet/check/(scot %p who)
 ++  timeout-wire
   |=  [who=@p n=@uv]
   ^-  wire
@@ -196,6 +197,16 @@
   :~  leave
       [%pass (timeout-wire who n) %arvo %b %rest until.c]
   ==
+::  An ack on the ship's |hi wire answers its open check, if that check
+::  sent the |hi.
+++  hi-answer
+  |=  [who=@p now=@da ok=? f=fleet:ft]
+  ^-  (quip card fleet:ft)
+  =/  m  (~(get by members.f) who)
+  ?~  m  [~ f]
+  ?~  check.u.m  [~ f]
+  ?.  =(%hi via.u.check.u.m)  [~ f]
+  (hi-ack who nonce.u.check.u.m now ok f)
 ++  timeout
   |=  [who=@p n=@uv now=@da f=fleet:ft]
   ^-  (quip card fleet:ft)
@@ -212,7 +223,7 @@
   ?:  =(%treaty via.c)
     =/  until  (add now check-life)
     :_  (put who m(check `c(via %hi, until until)) f)
-    :~  [%pass (hi-wire who n) %agent [who %hood] %poke %helm-hi !>(hi-text)]
+    :~  [%pass (hi-wire who) %agent [who %hood] %poke %helm-hi !>(hi-text)]
         [%pass (timeout-wire who n) %arvo %b %wait until]
     ==
   ::  Nothing in time. Keep the check open so no second request queues up.

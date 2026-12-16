@@ -24,9 +24,6 @@
 ++  test-manual-cooldown
   =/  first  (record:rules (sample ~2026.12.10) %daily initial fresh-journal:rules)
   (expect-eq !>([& | |]) !>([(fresh-enough:rules ~2026.12.10..00.00.30 -.first +.first) (fresh-enough:rules ~2026.12.10..00.01.00 -.first +.first) (fresh-enough:rules ~2026.12.11 -.first +.first)]))
-++  test-migration-preserves-dates-without-snapshots
-  =/  j  (migrate-journal:rules ~[(sample ~2026.12.10..12.00.00) (sample ~2026.12.10) (sample ~2026.12.9)])
-  (expect-eq !>([2 %legacy 0]) !>([(lent days.j) trigger.j schema.j]))
 ++  test-reading-status-change-is-observed
   =/  first  (record:rules (sample ~2026.12.10) %daily initial fresh-journal:rules)
   =/  changed  (sample ~2026.12.10..12.00.00)

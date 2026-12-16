@@ -54,7 +54,7 @@
       [%pals-mutual %pals %guard %activity 2 'Growing your circle of mutual pals builds Guard. A friendship counts once across Pals and Noltbook.']
       [%hi-received %mimebit %guard %activity 1 'A hello from another ship helps build Guard. Each sender counts once a day.']
       [%hi-sent %mimebit %speed %activity 1 'Sending |hi outside your fleet builds Speed. Each ship counts once per day.']
-      [%hours %mimebit %endurance %system 1 'An awake ship builds Endurance through hourly observations.']
+      [%hours %mimebit %endurance %system 1 'An awake ship earns a point every eight hours. The trait changes daily.']
       [%distribution %mimebit %strength %system 1 'Serving a desk with observed subscribers builds Strength.']
       [%fleet-available %mimebit %guard %system 1 'Fleet ships that answer their daily check build Guard.']
       [%fleet-distribution %mimebit %strength %system 2 'Apps published by fleet ships that answered build Strength.']
@@ -265,33 +265,31 @@
   |=  day=@ud
   ^-  trait:mb
   (snag (mod day 6) traits:rules)
-::  Maximum distinct qualifying observations per UTC day. At weight 1,
-::  four contributions earn two points and sixteen earn four.
-++  limit
+::  Uptime rotates too, starting from the Mimebit's own type, so two
+::  Mimebits rarely get the same trait on the same day.
+++  uptime-trait
+  |=  [day=@ud spin=@ud]
+  ^-  trait:mb
+  (snag (mod (add day spin) 6) traits:rules)
+::  How many counted units earn one point. Things a player does pay for
+::  each one. Passive network signs of life pay less, so going out and
+::  doing things (and finding old desks) matters more.
+++  per
   |=  key=@tas
   ^-  @ud
   ?+  key  1
-    ?(%tlon-post %tlon-dm %noltbook-post %noltbook-dm %glurff-post)  16
-    ?(%tlon-reply %noltbook-gossip %ursketch-save %rumors-received %wopr-round)  9
-    ?(%tlon-join %tlon-host %glurff-sign %glurff-guest %glurff-visit %glurff-call-host %ursketch-round %rumors-relay %hi-sent %hi-received)  4
-    ?(%ur808-publish %id-share %pals-mutual %glurff-call %noltbook-call)  4
+    %hours  8
+    %route-ack  4
+    ?(%fleet-available %fleet-distribution %moons-live %distribution)  2
   ==
-::  Suppress the retired tip even on ships carrying a saved copy of it.
-::  The rule and its daily reward remain active.
-++  tip-text
-  |=  r=rule:gm
-  ^-  @t
-  ?:(=(id.r %noltbook-gossip) '' hint.r)
-++  all
-  |=  g=game:gm
-  ^-  (list rule:gm)
-  =/  base  (malt (turn catalog |=(r=rule:gm [id.r r])))
-  ~(val by (~(uni by base) rules.g))
+::  +points: flat pay, never capped.
+++  points
+  |=  [r=rule:gm units=@ud]
+  ^-  @ud
+  (div (mul weight.r units) (per id.r))
 ++  get-rule
-  |=  [key=@tas g=game:gm]
+  |=  key=@tas
   ^-  (unit rule:gm)
-  =/  override  (~(get by rules.g) key)
-  ?^  override  override
   (find-rule key catalog)
 ++  find-rule
   |=  [key=@tas rows=(list rule:gm)]
@@ -299,17 +297,6 @@
   ?~  rows  ~
   ?:  =(key id.i.rows)  `i.rows
   $(rows t.rows)
-++  set-rule
-  |=  [r=rule:gm g=game:gm]
-  ^-  game:gm
-  ?>  &((lth ~(wyt by rules.g) 32) (lte weight.r 10) (lte (met 3 hint.r) 280) !=(0 id.r) !=(0 app.r))
-  =/  old  (get-rule id.r g)
-  ::  New rules use a local desk presence read. Other modes need a provider.
-  ?~  old
-    ?>  ?=(?(%present %heritage) mode.r)
-    g(rules (~(put by rules.g) id.r r), announced `id.r)
-  ?>  &(=(mode.r mode.u.old) =(app.r app.u.old))
-  g(rules (~(put by rules.g) id.r r), announced `id.r)
 ++  empty-day  ^-  day-counts:gm  [~ 0 ~]
 ++  day-view
   |=  [day=@ud g=game:gm]
@@ -332,7 +319,7 @@
   ^-  game:gm
   =/  today  (day:rules now)
   =/  row  (day-view today g)
-  ?:  |((gte ~(wyt in greeted.row) (limit %hi-received)) (~(has in greeted.row) who))  g
+  ?:  (~(has in greeted.row) who)  g
   =/  next  (put-day today row(greeted (~(put in greeted.row) who)) g)
   (count today %hi-received 1 next)
 ++  hello-sent
@@ -341,8 +328,6 @@
   =/  today  (day:rules now)
   =/  id=@tas  (cat 3 'hi-sent-' (scot %p who))
   ?:  =([~ today] (~(get by sequences.g) id))  g
-  =/  row  (day-view today g)
-  ?:  (gte (~(gut by totals.row) %hi-sent 0) (limit %hi-sent))  g
   ::  Remove expired outgoing greeting keys. Other source watermarks persist.
   =/  current
     %-  malt
@@ -367,15 +352,11 @@
   |-  ^-  @ud
   ?:  =(0 n)  number
   $(n (rsh 0 n), number (add number (end 0 n)))
-++  curve
-  |=  [weight=@ud n=@ud]
-  ^-  @ud
-  p:(sqt (mul (mul weight weight) n))
 ::  .found: heritage desks whose app card checks out, and those of them
 ::  with one of their own agents running.
 +$  found  [titled=(set @tas) running=(set @tas)]
 ++  complete
-  |=  [now=@da observed=snapshot:mb stats=powers:mb journal=journal:mb fleet=[answered=@ud published=@ud moons=@ud] g=game:gm present=(set @tas) =found]
+  |=  [now=@da observed=snapshot:mb stats=powers:mb journal=journal:mb fleet=[answered=@ud published=@ud moons=@ud] g=game:gm present=(set @tas) =found spin=@ud]
   ^-  [powers:mb game:gm]
   =/  today  (day:rules now)
   =/  done  (dec today)
@@ -383,17 +364,17 @@
   =/  row  (day-view done g)
   =/  totals  totals.row
   =/  hour-count  (bits hours.row)
-  =.  totals  (~(put by totals) %hours (div hour-count 4))
+  =.  totals  (~(put by totals) %hours hour-count)
   ::  Fleet counts are for the day being settled (see settle:fleet).
   ::  Every kind of ship counts the same for answering; only published apps
   ::  earn more, so a label alone never adds points.
-  =.  totals  (~(put by totals) %fleet-available (min 4 answered.fleet))
-  =.  totals  (~(put by totals) %fleet-distribution (min 3 published.fleet))
+  =.  totals  (~(put by totals) %fleet-available answered.fleet)
+  =.  totals  (~(put by totals) %fleet-distribution published.fleet)
   ::  Our own moons, heard from in the last day.
-  =.  totals  (~(put by totals) %moons-live (min 3 moons.fleet))
+  =.  totals  (~(put by totals) %moons-live moons.fleet)
   =/  served
     (skim distributions.observed |=(d=distribution:mb &(available.d (gth subscribers.d 0))))
-  =.  totals  (~(put by totals) %distribution (min 3 (lent served)))
+  =.  totals  (~(put by totals) %distribution (lent served))
   ::  Track an acknowledged sequence only within the same routing connection.
   =/  link  keepalive.observed
   =^  native-totals  g
@@ -402,11 +383,11 @@
     =/  prior  (~(get by last-native.g) %route-anchor)
     =/  before  (~(get by last-native.g) %route-seq)
     =?  totals  &(?=(^ before) =(prior `fingerprint))
-      (~(put by totals) %route-ack ?:((gth current.u.link u.before) (min 9 (sub current.u.link u.before)) 0))
+      (~(put by totals) %route-ack ?:((gth current.u.link u.before) (sub current.u.link u.before) 0))
     [totals g(last-native (malt `(list [@tas @ud])`~[[%route-anchor fingerprint] [%route-seq current.u.link]]))]
   =.  totals  native-totals
   =/  result
-    (daily-awards done (all g) totals present found g)
+    (daily-awards done catalog totals present found g spin)
   =.  g  +.result
   =/  record=ledger:gm  [done -.result totals hour-count]
   =/  newer  (~(get by daily.g) today)
@@ -414,7 +395,7 @@
   =.  g  (credit:combat done (award-total:combat -.result) g)
   [(apply-awards:combat stats -.result) g]
 ++  daily-awards
-  |=  [day=@ud catalog=(list rule:gm) totals=(map @tas @ud) present=(set @tas) =found g=game:gm]
+  |=  [day=@ud catalog=(list rule:gm) totals=(map @tas @ud) present=(set @tas) =found g=game:gm spin=@ud]
   ^-  [(list award:gm) game:gm]
   =/  earned=(list award:gm)  ~
   |-  ^-  [(list award:gm) game:gm]
@@ -444,9 +425,8 @@
       =?  g  woke  g(heritage (~(put in heritage.g) back))
       $(catalog t.catalog)
     ?(%activity %system)
-      =/  units  (fall (~(get by totals) key) 0)
-      =?  units  =(%activity mode.r)  (min units (limit key))
-      =.  amount  (curve weight.r units)
-      $(catalog t.catalog, earned ?:(=(0 amount) earned [[key trait.r amount] earned]))
+      =.  amount  (points r (fall (~(get by totals) key) 0))
+      =/  trait=trait:mb  ?:(=(key %hours) (uptime-trait day spin) trait.r)
+      $(catalog t.catalog, earned ?:(=(0 amount) earned [[key trait amount] earned]))
   ==
 --

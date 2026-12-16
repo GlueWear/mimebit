@@ -58,10 +58,15 @@
   =/  x  (chat:a blank [[%ship ~bud] [~nec at] %add [['one' ~nec at] ~] 1 at])
   =/  y  (chat:a blank [[%ship ~bud] [~nec at] %add [['two' ~nec at] ~] 1 at])
   (expect-eq !>(&) !>(=(x y)))
-++  test-diminishing-rewards-and-bounded-memory
+::  Every distinct action pays, with no daily limit. The same one counts
+::  once. Uptime pays a point per eight hours.
+++  test-flat-rewards-no-daily-limit
   =/  r  (roll (gulf 1 100) |=([i=@ud r=_blank] (earn:a r %tlon-post i)))
-  =/  bag  (bucket:a r %tlon-post)
-  (expect-eq !>([16 16 1 2 3 4]) !>([(total r %tlon-post) ~(wyt in bag) (curve:score 1 1) (curve:score 1 4) (curve:score 1 9) (curve:score 1 16)]))
+  =/  again  (earn:a r %tlon-post 7)
+  =/  post  (need (get-rule:score %tlon-post))
+  =/  hours  (need (get-rule:score %hours))
+  %+  expect-eq  !>([100 100 & 1 16 100 3])
+  !>([(total r %tlon-post) ~(wyt in (bucket:a r %tlon-post)) =(r again) (points:score post 1) (points:score post 16) (points:score post 100) (points:score hours 24)])
 ++  test-next-day-frees-seen
   =/  r  (earn:a (put:a blank %example 42) %tlon-dm 9)
   =/  b  ~(. activity [~nec (add at ~d1) ~])
@@ -239,32 +244,32 @@
 ++  test-verse-only-while-live
   =/  live  (silt `(list @tas)`~[%verse %groups])
   =/  kept=found:score  [(silt `(list @tas)`~[%hits]) ~]
-  =/  one  (daily-awards:score 3 catalog:score ~ live kept fresh:combat)
-  =/  two  (daily-awards:score 3 catalog:score ~ live kept +.one)
-  =/  off  (daily-awards:score 3 catalog:score ~ ~ kept +.two)
-  =/  back  (daily-awards:score 3 catalog:score ~ live kept +.off)
+  =/  one  (daily-awards:score 3 catalog:score ~ live kept fresh:combat 0)
+  =/  two  (daily-awards:score 3 catalog:score ~ live kept +.one 0)
+  =/  off  (daily-awards:score 3 catalog:score ~ ~ kept +.two 0)
+  =/  back  (daily-awards:score 3 catalog:score ~ live kept +.off 0)
   (expect-eq !>([4 ~[[%desk-verse %wisdom 1]] ~ ~[[%desk-verse %wisdom 1]]]) !>([(award-total:combat -.one) -.two -.off -.back]))
 ++  test-verse-trait-follows-the-calendar
   =/  days  (gulf 12 17)
   =/  paid
     %+  turn  days
     |=  d=@ud
-    =/  r  (daily-awards:score d catalog:score ~ (silt ~[%verse]) [~ ~] fresh:combat)
+    =/  r  (daily-awards:score d catalog:score ~ (silt ~[%verse]) [~ ~] fresh:combat 0)
     trait:(snag 0 -.r)
   (expect-eq !>(`(list trait:mb)`~[%strength %speed %guard %wisdom %cunning %endurance]) !>(paid))
 ++  test-heritage-have-then-bring-back
   =/  have=found:score  [(silt ~[%chess]) ~]
   =/  back=found:score  [(silt ~[%chess]) (silt ~[%chess])]
-  =/  one  (daily-awards:score 3 catalog:score ~ ~ have fresh:combat)
-  =/  two  (daily-awards:score 3 catalog:score ~ ~ have +.one)
-  =/  three  (daily-awards:score 3 catalog:score ~ ~ back +.two)
-  =/  four  (daily-awards:score 3 catalog:score ~ ~ back +.three)
+  =/  one  (daily-awards:score 3 catalog:score ~ ~ have fresh:combat 0)
+  =/  two  (daily-awards:score 3 catalog:score ~ ~ have +.one 0)
+  =/  three  (daily-awards:score 3 catalog:score ~ ~ back +.two 0)
+  =/  four  (daily-awards:score 3 catalog:score ~ ~ back +.three 0)
   (expect-eq !>([~[[%desk-chess %cunning 1]] ~ ~[[%desk-chess-live %cunning 4]] ~]) !>([-.one -.two -.three -.four]))
 ++  test-heritage-running-first-pays-both
   =/  back=found:score  [(silt ~[%landscape]) (silt ~[%landscape])]
-  =/  one  (daily-awards:score 3 catalog:score ~ ~ back fresh:combat)
+  =/  one  (daily-awards:score 3 catalog:score ~ ~ back fresh:combat 0)
   =/  g  fresh:combat
-  =/  old  (daily-awards:score 3 catalog:score ~ ~ back g(heritage (silt ~[%desk-landscape])))
+  =/  old  (daily-awards:score 3 catalog:score ~ ~ back g(heritage (silt ~[%desk-landscape])) 0)
   (expect-eq !>([5 ~[[%desk-landscape-live %wisdom 4]]]) !>([(award-total:combat -.one) -.old]))
 ++  test-heritage-list
   =/  desks  (turn heritage-list:score |=([d=@tas *] d))
@@ -286,10 +291,7 @@
           (named:w '' 'Chess' %chess)
       ==
 ++  test-regular-suspended-does-not-count
-  =/  first  (daily-awards:score 3 catalog:score ~ ~ [~ ~] fresh:combat)
-  (expect-eq !>(~) !>(-.first))
-++  test-score-ignores-old-verse-browser-claim
-  =/  first  (daily-awards:score 3 catalog:score (malt ~[[%verse-read 9]]) ~ [~ ~] fresh:combat)
+  =/  first  (daily-awards:score 3 catalog:score ~ ~ [~ ~] fresh:combat 0)
   (expect-eq !>(~) !>(-.first))
 ++  test-hi-any-peer-dedup
   =/  g  (hello-sent:score at ~bud fresh:combat)
@@ -301,16 +303,15 @@
 ++  test-tips-and-unique-rules
   =/  ids  (turn catalog:score |=(r=rule:gm id.r))
   =/  keys  (silt ids)
-  =/  ok  (levy catalog:score |=(r=rule:gm &(|(=(%heritage mode.r) =(=(id.r %noltbook-gossip) =('' (tip-text:score r)))) (lte (met 3 hint.r) 280))))
+  =/  ok  (levy catalog:score |=(r=rule:gm &(|(=(%heritage mode.r) =(=(id.r %noltbook-gossip) =('' hint.r))) (lte (met 3 hint.r) 280))))
   (expect-eq !>([& &]) !>([=((lent ids) ~(wyt in keys)) ok]))
-++  test-retired-gossip-tip-still-earns-cunning
-  =/  r  (need (get-rule:score %noltbook-gossip fresh:combat))
-  =/  g  (set-rule:score r(hint 'Legacy tip') fresh:combat)
+::  Gossip has no tip on Home, but it still pays.
+++  test-quiet-gossip-still-earns-cunning
+  =/  r  (need (get-rule:score %noltbook-gossip))
   =/  api  ~(. game-view [~nec at])
-  =/  tip  (opening:api 0x1 g | ~ ~)
-  =/  saved  (need (get-rule:score %noltbook-gossip g))
-  =/  awards  (daily-awards:score 3 (all:score g) (malt ~[[%noltbook-gossip 4]]) ~ [~ ~] g)
-  (expect-eq !>(['' 'rule' & ~[[%noltbook-gossip %cunning 2]]]) !>([(text:a (rule:api saved) 'hint') (text:a tip 'kind') !=('noltbook-gossip' (text:a tip 'id')) -.awards]))
+  =/  tip  (opening:api 0x1 fresh:combat | ~ ~)
+  =/  awards  (daily-awards:score 3 catalog:score (malt ~[[%noltbook-gossip 4]]) ~ [~ ~] fresh:combat 0)
+  (expect-eq !>(['' 'rule' & ~[[%noltbook-gossip %cunning 4]]]) !>([(text:a (rule:api r) 'hint') (text:a tip 'kind') !=('noltbook-gossip' (text:a tip 'id')) -.awards]))
 ++  test-verse-tip-gated-on-same-draw
   =/  api  ~(. game-view [~nec at])
   =/  on  (opening:api 0x3 fresh:combat & ~ ~)
@@ -319,35 +320,19 @@
   (expect-eq !>(['verse' '/verse/verse.svg' 'rule' 'rule']) !>([(text:a on 'kind') (text:a on 'source') (text:a off 'kind') (text:a regular 'kind')]))
 ++  test-activity-preview-matches-settlement
   =/  api  ~(. game-view [~nec at])
-  =/  rule  (need (get-rule:score %tlon-post fresh:combat))
-  =/  table  (arr:a (rule:api rule) 'pointsByCount')
-  =/  awards  (daily-awards:score 3 ~[rule] (malt ~[[%tlon-post 40]]) ~ [~ ~] fresh:combat)
-  (expect-eq !>([17 n+'4' 4]) !>([(lent table) (snag 16 table) (award-total:combat -.awards)]))
-++  test-new-desk-rule-requires-no-feed
+  =/  rule  (need (get-rule:score %tlon-post))
+  =/  j  (rule:api rule)
+  ?>  ?=([%o *] j)
+  =/  awards  (daily-awards:score 3 ~[rule] (malt ~[[%tlon-post 40]]) ~ [~ ~] fresh:combat 0)
+  (expect-eq !>([n+'1' n+'1' 40]) !>([(~(got by p.j) 'weight') (~(got by p.j) 'perPoint') (award-total:combat -.awards)]))
+::  A desk rule pays once, the first day its desk is live.
+++  test-desk-rule-pays-once-when-live
   =/  r=rule:gm  [%desk-sample %sample %speed %present 2 'Run Sample to earn Speed.']
-  =/  g  (set-rule:score r fresh:combat)
   =/  live  (silt ~[%sample])
-  =/  off  (daily-awards:score 3 (all:score g) ~ ~ [~ ~] g)
-  =/  first  (daily-awards:score 3 (all:score g) ~ live [~ ~] +.off)
-  =/  again  (daily-awards:score 3 (all:score g) ~ live [~ ~] +.first)
-  =/  api  ~(. game-view [~nec at])
-  =/  tip  (opening:api 0x3 g & ~ ~)
-  (expect-eq !>([~ ~[[%desk-sample %speed 2]] ~ 'new-rule' hint.r]) !>([-.off -.first -.again (text:a tip 'kind') (text:a tip 'text')]))
-++  test-weight-override-used-by-settlement-and-hint
-  =/  r  (need (get-rule:score %tlon-post fresh:combat))
-  =/  g  (set-rule:score r(weight 2, hint 'Post on Tlon for Strength.') fresh:combat)
-  =/  result  (daily-awards:score 3 (all:score g) (malt ~[[%tlon-post 4]]) ~ [~ ~] g)
-  (expect-eq !>([4 'Post on Tlon for Strength.']) !>([(award-total:combat -.result) (text:a (tip-for 'tlon-post' g) 'text')]))
-::  the first opening, by nonce, that shows the tip for .id
-++  tip-for
-  |=  [id=@t g=game:gm]
-  ^-  json
-  =/  api  ~(. game-view [~nec at])
-  =/  n=@ud  1
-  |-  ^-  json
-  =/  o  (opening:api `@ux`n g | ~ ~)
-  ?:  |(=(id (text:a o 'id')) (gte n 2.000))  o
-  $(n +(n))
+  =/  off  (daily-awards:score 3 ~[r] ~ ~ [~ ~] fresh:combat 0)
+  =/  first  (daily-awards:score 3 ~[r] ~ live [~ ~] +.off 0)
+  =/  again  (daily-awards:score 3 ~[r] ~ live [~ ~] +.first 0)
+  (expect-eq !>([~ ~[[%desk-sample %speed 2]] ~]) !>([-.off -.first -.again]))
 ++  test-heritage-tips-share-the-openings
   =/  api  ~(. game-view [~nec at])
   =/  ids  (silt (turn heritage-rules:score |=(r=rule:gm id.r)))
@@ -364,7 +349,7 @@
   =/  b  ~(. activity [~nec (add at ~d1) ~])
   =/  after  (earn:b before %tlon-post 5)
   =/  now  (add at ~d1)
-  =/  one  (complete:score now [now 0 ~ ~ ~ ~] [0 0 0 0 0 0] [0 %init ~ ~ %daily] [0 0 0] g.after ~ [~ ~])
+  =/  one  (complete:score now [now 0 ~ ~ ~ ~] [0 0 0 0 0 0] [0 %init ~] [0 0 0] g.after ~ [~ ~] 0)
   =/  current  (day-view:score +(day) +.one)
   (expect-eq !>([1 1]) !>([strength.-.one (~(gut by totals.current) %tlon-post 0)]))
 --

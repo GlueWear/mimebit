@@ -37,44 +37,22 @@
   ==
 
 +$  greeting  [at=@da from=@p message=@t]
-+$  pairing  [code=@uv until=@da]
-+$  fleet-probe  [nonce=@uv until=@da]
-+$  fleet-member
-  $:  linked=@da
-      last-ok=(unit @da)
-      status=?(%unconfirmed %checking %ok %no-reply %rejected)
-      checked=(unit @ud)
-      next-allowed=@da
-      probe=(unit fleet-probe)
-  ==
-::  .fleet and .pairings are retired; the fleet lives in sur/fleet.hoon now.
 +$  social
   $:  hearing=?
       received=@ud
       greetings=(list greeting)
-      fleet=(map @p fleet-member)
-      pairings=(map @p pairing)
       log-second=@ud
       log-count=@ud
   ==
-+$  state-1  [%1 core=state-0 =social]
-::  Keep state-0/state-1 frozen so existing ships can migrate without loss.
-+$  trigger  ?(%init %manual %daily %test %legacy)
++$  trigger  ?(%init %manual %daily)
 +$  checkpoint
   [day=@ud at=@da schema=@ud trigger=trigger reads=@ud digest=@uv]
-+$  journal
-  [schema=@ud trigger=trigger days=(list checkpoint) verse-day=(unit @ud) wake-kind=?(%daily %test)]
-+$  state-2  [%2 core=state-0 =social =journal]
++$  journal  [schema=@ud trigger=trigger days=(list checkpoint)]
 +$  action
   $?  %collect
       %feed
-      %pause
-      %resume
-      %noop
-      %test-timer
       %hear-on
       %hear-off
-      %verse-read
       %refresh-sources
       %fleet-code
       [%fleet-link code=@uv]
@@ -83,4 +61,28 @@
       [%long-hi message=@t]
       [%send-hi who=@p message=@t]
   ==
+::
+::  Frozen 0.13 shapes. Only on-load reads these.
++$  fleet-member-13
+  $:  linked=@da
+      last-ok=(unit @da)
+      status=?(%unconfirmed %checking %ok %no-reply %rejected)
+      checked=(unit @ud)
+      next-allowed=@da
+      probe=(unit [nonce=@uv until=@da])
+  ==
++$  social-13
+  $:  hearing=?
+      received=@ud
+      greetings=(list greeting)
+      fleet=(map @p fleet-member-13)
+      pairings=(map @p [code=@uv until=@da])
+      log-second=@ud
+      log-count=@ud
+  ==
++$  trigger-13  ?(%init %manual %daily %test %legacy)
++$  checkpoint-13
+  [day=@ud at=@da schema=@ud trigger=trigger-13 reads=@ud digest=@uv]
++$  journal-13
+  [schema=@ud trigger=trigger-13 days=(list checkpoint-13) verse-day=(unit @ud) wake-kind=?(%daily %test)]
 --

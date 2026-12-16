@@ -18,7 +18,7 @@
   ^-  (map @t @t)
   (malt ~[['kind' 'rumor'] ['day' (digits:view today:h)] ['timestamp' (digits:view timestamp)]])
 ++  test-home-priority
-  =/  high=(list @t)  ~['notice' 'new-rule' 'verse' 'none']
+  =/  high=(list @t)  ~['verse' 'none']
   =/  protected
     |=  k=@t
     =/  j  (frond:enjs:format 'kind' s+k)
@@ -28,11 +28,8 @@
   =/  picks  (turn (gulf 0 15) |=(n=@ud (kind (offer:h tip n at ~ &))))
   =/  count  |=(k=@t (lent (skim picks |=(t=@t =(t k)))))
   (expect-eq !>([2 1 13]) !>([(count 'radio') (count 'rumor') (count 'rule')]))
-++  test-home-no-rumors
-  =/  off  (need (update:h %home-rumors (malt ~[['value' 'off']]) ~))
-  =/  on  (need (update:h %home-rumors (malt ~[['value' 'on']]) off))
-  =/  result  (update:h %seen-opening (rumor seconds:h) off)
-  (expect-eq !>([tip tip 'rumor' ~]) !>([(offer:h tip 2 at ~ |) (offer:h tip 2 at off &) (kind (offer:h tip 2 at on &)) result]))
+++  test-home-rumors-only-while-live
+  (expect-eq !>([tip 'rumor']) !>([(offer:h tip 2 at ~ |) (kind (offer:h tip 2 at ~ &))]))
 ++  test-home-radio-idempotent
   =/  a  (radio 0 0)
   =/  m  (need (update:h %seen-opening a ~))
@@ -58,7 +55,7 @@
   !>([(offer:h tip 2 at m &) (kind (offer:h tip 0 at m &)) (read-mark:h m %rumor-time) same future old])
 ++  test-home-ack-malformed
   =/  bad  (~(put by (radio 0 0)) 'cursor' '0bad')
-  (expect-eq !>([~ ~ ~]) !>([(update:h %seen-opening bad ~) (update:h %home-rumors ~ ~) (update:h %seen-opening ~ ~)]))
+  (expect-eq !>([~ ~ ~]) !>([(update:h %seen-opening bad ~) (update:h %bogus ~ ~) (update:h %seen-opening ~ ~)]))
 ++  test-home-returning
   =/  m  (need (update:h %seen-opening (radio 0 0) ~))
   =/  early  ~(. home-lib [~nec (add at ~d13)])

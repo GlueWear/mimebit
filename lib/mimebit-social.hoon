@@ -5,7 +5,7 @@
 +$  card  card:agent:gall
 ++  fresh
   ^-  social:mb
-  [& 0 ~ ~ ~ 0 0]
+  [& 0 ~ 0 0]
 ++  parse-hi
   |=  [now=@da text=tape]
   ^-  (unit greeting:mb)

@@ -25,12 +25,12 @@
   |=  [verb=@tas args=(map @t @t) powers=powers:mb play=game:gm f=fleet:ft born=@da providers=(set @tas) marks=(map @tas @ud)]
   ^-  (unit json)
   ?+  verb  ~
-    %game        `(with-settings:home (owner:api powers play) marks)
+    %game        `(owner:api powers play born)
     %collection  `(collection:api play)
     %rules
       :-  ~
       ^-  json
-      a+(turn (all:score play) rule:api)
+      a+(turn catalog:score rule:api)
     %apps        `(apps-report play)
     %providers
       :-  ~
@@ -44,7 +44,9 @@
       =/  who  (slaw %p (~(gut by args) 'ship' ''))
       ?~  who  ~
       ?:  =(u.who our)  `(profile:api our (make-profile:world-view powers play f born))
-      `(lookup:api u.who play)
+      =/  found  (lookup:api u.who play)
+      ?.  ?=([%o *] found)  `found
+      `[%o (~(put by p.found) 'missing' b+(flubbed u.who))]
     %find
       `(find-player (~(gut by args) 'q' '') play)
     %duel
@@ -71,9 +73,16 @@
       =/  running  &((~(has in live) %verse) (up:n %verse))
       =/  base  (opening:api u.nonce play running desks:world-view live)
       =/  slot  (draw:home u.nonce)
-      =/  rumors  &(=(slot 2) (enabled:home marks) (~(has in live) %rumors) (up:n %rumors))
+      =/  rumors  &(=(slot 2) (~(has in live) %rumors) (up:n %rumors))
       `(offer:home base slot born marks rumors)
   ==
+::  Their Gall told ours it runs no %mimebit (a %flub), so our lookup
+::  will never be answered. Ours forgets when theirs starts one (%spur).
+++  flubbed
+  |=  who=@p
+  ^-  ?
+  =/  flubs  .^((jug ship term) %gg `path`~[(scot %p our) %mimebit (scot %da now) %$])
+  (~(has ju flubs) who %mimebit)
 ++  find-player
   |=  [q=@t g=game:gm]
   ^-  json
@@ -112,7 +121,7 @@
     (pairs:enjs:format ~[['ship' (ship:api provider.u.upstream)] ['desk' (tag:api remote.u.upstream)]])
   =/  have  (~(has in desks:world-view) desk)
   =/  rows
-    %+  murn  (all:score g)
+    %+  murn  catalog:score
     |=  r=rule:gm
     ?:  =(desk app.r)  `(rule:api r)
     ~
@@ -142,16 +151,5 @@
     %accept      [%accept (slav %ux (arg 'id'))]
     %decline     [%decline (slav %ux (arg 'id'))]
     %withdraw    [%withdraw (slav %ux (arg 'id'))]
-    %seen-rule   [%seen-rule (slav %tas (arg 'id'))]
-    %notice
-      =/  message  (arg 'text')
-      ?:  =('' message)  [%notice ~]
-      =/  days  (slav %ud (arg 'days'))
-      ?>  &((gte days 1) (lte days 30))
-      [%notice `[(slav %tas (arg 'id')) message (add now (mul days ~d1))]]
-    %rule-put
-      =/  trait  (need ((soft trait:mb) (slav %tas (arg 'trait'))))
-      =/  mode  (need ((soft ?(%present %heritage %activity %system)) (slav %tas (arg 'mode'))))
-      [%rule-put [(slav %tas (arg 'id')) (slav %tas (arg 'app')) trait mode (slav %ud (arg 'weight')) (arg 'hint')]]
   ==
 --

@@ -25,21 +25,22 @@
   ^-  (set @uv)
   ?.  =(today day.m.r)  ~
   (~(gut by seen.m.r) key ~)
-++  full
-  |=  [r=intake:gm key=@tas]
-  =/  bag  (bucket r key)
-  (gte ~(wyt in bag) (limit:score key))
+::  +earn: count one distinct thing today. The same thing counts once;
+::  there is no daily limit.
 ++  earn
   |=  [r=intake:gm key=@tas id=*]
+  ^-  intake:gm
+  (earn-many r key id 1)
+++  earn-many
+  |=  [r=intake:gm key=@tas id=* n=@ud]
   ^-  intake:gm
   ?.  &((fresh-day:rules today settled.g.r) (gte today day.m.r))  r
   =.  r  (start r)
   =/  bag  (bucket r key)
-  ?:  (gte ~(wyt in bag) (limit:score key))  r
   =/  sig=@uv  (sham [our today key id])
   ?:  (~(has in bag) sig)  r
   =/  seen  (~(put by seen.m.r) key (~(put in bag) sig))
-  [(count:score today key 1 g.r) m.r(seen seen)]
+  [(count:score today key n g.r) m.r(seen seen)]
 ++  get
   |=  [r=intake:gm key=@tas]
   (~(gut by marks.m.r) key 0)
@@ -58,11 +59,9 @@
   =/  last  (~(get by marks.m.r) key)
   ?~  last  (put r key n)
   ?.  (gth n u.last)  r
-  =.  r  (put r key n)
-  =/  left  (min (limit:score key) (sub n u.last))
-  |-  ^-  intake:gm
-  ?:  =(0 left)  r
-  $(left (dec left), r (earn r key (sub n (dec left))))
+  ::  Count the whole rise at once. The watermark only goes up, so the
+  ::  same rise can't count twice.
+  (earn-many (put r key n) key n (sub n u.last))
 ::  Decode only the fields used by a rule.
 ++  field
   |=  [j=json k=@t]
@@ -293,7 +292,7 @@
   |((glurff-active (field j 'active')) (lien (arr j 'gossipActive') glurff-active))
 ++  glurff-note
   |=  [r=intake:gm note=@ta j=json]
-  |(=('glurff' (text (field j 'app') 'desk')) =((sham note) (get r %home-note)) =(note 'note-~2026.09.26..03.54.17..5634'))
+  |(=('glurff' (text (field j 'app') 'desk')) =((sham note) (get r %home-note)))
 ++  message
   |=  [r=intake:gm note=@ta mid=@da j=json]
   ^-  intake:gm
